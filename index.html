@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="refresh" content="0; url=user/index.html">
+    <title>LinkOpener — Open Mini App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Shared Glassmorphism Blue Styles -->
+    <link rel="stylesheet" href="shared/shared.css">
+</head>
+<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-black m-0 p-0">
+
+    <!-- Telegram Mini App 9:16 Portrait Entry Launcher -->
+    <div class="tma-9-16-frame glass-shell flex flex-col items-center justify-center p-4 relative overflow-hidden rounded-none">
+
+        <!-- Soft Blue Ambient Orbs -->
+        <div class="pointer-events-none absolute -top-14 -left-14 w-52 h-52 bg-gradient-to-br from-blue-400/35 via-sky-300/25 to-white/40 blur-2xl animate-orb"></div>
+        <div class="pointer-events-none absolute top-1/2 -right-16 w-56 h-56 bg-gradient-to-tr from-cyan-300/30 via-sky-200/20 to-white/40 blur-2xl animate-orb orb-delay-mid"></div>
+        <div class="pointer-events-none absolute -bottom-14 left-8 w-52 h-52 bg-gradient-to-tr from-indigo-400/30 via-blue-300/20 to-white/40 blur-2xl animate-orb orb-delay-late"></div>
+
+        <div class="glass-card rounded-2xl p-4 w-full max-w-xs text-center space-y-3 z-10 animate-view">
+            <!-- 3D Blue App Logo -->
+            <div class="w-14 h-14 mx-auto sticker-3d animate-sticker bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950 flex items-center justify-center">
+                <svg viewBox="0 0 36 36" class="w-8 h-8 drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]" fill="none">
+                    <defs>
+                        <linearGradient id="entryLogoIce3d" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#FFFFFF"/>
+                            <stop offset="50%" stop-color="#E0F2FE"/>
+                            <stop offset="100%" stop-color="#7DD3FC"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M14.5 21.5L21.5 14.5M12 16.5L9.5 19C7.5 21 7.5 24.5 9.5 26.5C11.5 28.5 15 28.5 17 26.5L19.5 24M16.5 12L19 9.5C21 7.5 24.5 7.5 26.5 9.5C28.5 11.5 28.5 15 26.5 17L24 19.5" stroke="url(#entryLogoIce3d)" stroke-width="3.4" stroke-linecap="round"/>
+                </svg>
+            </div>
+
+            <div class="space-y-0.5">
+                <h1 class="text-sm font-black tracking-tight text-slate-900">LinkOpener</h1>
+                <p class="text-[11px] font-semibold text-blue-600">Opening User Panel...</p>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                <a href="user/index.html" class="glass-btn glass-btn-blue w-full py-2 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 no-underline">
+                    <i class="fa-solid fa-house text-[11px]"></i>
+                    Open User Panel
+                </a>
+                <a href="admin/index.html" class="glass-btn glass-btn-frost w-full py-2 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 no-underline">
+                    <i class="fa-solid fa-user-shield text-[11px] text-blue-600"></i>
+                    Open Admin Panel
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>
