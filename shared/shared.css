@@ -13,12 +13,19 @@
 
 html,
 body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
 }
 
 body.standalone-body {
-    background: #000000;
+    background: #090604;
 }
 
 @keyframes orbFloat {
@@ -57,62 +64,122 @@ body.standalone-body {
     animation: viewFadeIn 0.25s ease-out forwards;
 }
 
-/* Clean Flat Glassmorphism Utility Classes (LinkOpener 3D Blue Edition) */
+/* Unified Warm Orange Frosted Glassmorphism System */
 .glass-shell {
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(239, 246, 255, 0.65) 48%, rgba(241, 245, 249, 0.86) 100%);
-    backdrop-filter: blur(28px) saturate(185%);
-    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 247, 237, 0.74) 50%, rgba(255, 251, 235, 0.88) 100%);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
     border-left: 1px solid rgba(255, 255, 255, 0.88);
     border-right: 1px solid rgba(255, 255, 255, 0.88);
 }
 
 .glass-bar {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(239, 246, 255, 0.76) 100%);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border-color: rgba(255, 255, 255, 0.92);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 247, 237, 0.76) 100%);
+    backdrop-filter: blur(22px) saturate(175%);
+    -webkit-backdrop-filter: blur(22px) saturate(175%);
+    border-color: rgba(255, 237, 213, 0.85);
 }
 
 .glass-card {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(239, 246, 255, 0.58) 55%, rgba(255, 255, 255, 0.78) 100%);
-    backdrop-filter: blur(22px) saturate(180%);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.94);
+    background: linear-gradient(145deg, rgba(255, 247, 237, 0.9) 0%, rgba(254, 215, 170, 0.42) 55%, rgba(255, 237, 213, 0.82) 100%);
+    backdrop-filter: blur(22px) saturate(175%);
+    -webkit-backdrop-filter: blur(22px) saturate(175%);
+    border: 1px solid rgba(251, 146, 60, 0.34);
     box-shadow:
-        0 10px 26px -10px rgba(15, 23, 42, 0.1),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        0 10px 24px -10px rgba(124, 45, 18, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
     position: relative;
-    transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    transition: background 0.25s ease, box-shadow 0.25s ease;
 }
 
 .glass-card:hover {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(239, 246, 255, 0.72) 55%, rgba(255, 255, 255, 0.88) 100%);
+    background: linear-gradient(145deg, rgba(255, 247, 237, 0.96) 0%, rgba(254, 215, 170, 0.52) 55%, rgba(255, 237, 213, 0.9) 100%);
     box-shadow:
-        0 14px 30px -10px rgba(37, 99, 235, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        0 12px 28px -10px rgba(234, 88, 12, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.glass-subcard {
+    background: rgba(255, 255, 255, 0.64);
+    backdrop-filter: blur(16px) saturate(165%);
+    -webkit-backdrop-filter: blur(16px) saturate(165%);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Frosted Glass Loading Bar Track & Fill (50 Code Opens Gift Milestone) */
+.glass-progress-track {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 237, 213, 0.34) 55%, rgba(255, 255, 255, 0.44) 100%);
+    backdrop-filter: blur(14px) saturate(185%);
+    -webkit-backdrop-filter: blur(14px) saturate(185%);
+    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+        inset 0 2px 5px rgba(154, 52, 18, 0.14),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.86),
+        0 3px 10px -3px rgba(234, 88, 12, 0.2);
+    overflow: hidden;
+}
+
+.glass-progress-track::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 4px;
+    right: 4px;
+    height: 44%;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.06) 100%);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.glass-progress-fill {
+    position: relative;
+    z-index: 1;
+    background: linear-gradient(90deg, rgba(249, 115, 22, 0.92) 0%, rgba(245, 158, 11, 0.92) 55%, rgba(250, 204, 21, 0.96) 100%);
+    box-shadow:
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.85),
+        inset 0 -1.5px 2px rgba(180, 83, 9, 0.3),
+        0 0 10px rgba(249, 115, 22, 0.38);
+}
+
+/* Flat Simple Glass Icon Container */
+.glass-icon {
+    background: linear-gradient(145deg, rgba(255, 237, 213, 0.88) 0%, rgba(255, 255, 255, 0.75) 100%);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 4px 12px -4px rgba(234, 88, 12, 0.16);
+}
+
+.glass-pill-orange {
+    background: rgba(255, 237, 213, 0.82);
+    border: 1px solid rgba(254, 215, 170, 0.95);
+    color: #c2410c;
 }
 
 .glass-input {
-    background: rgba(255, 255, 255, 0.84);
+    background: rgba(255, 255, 255, 0.86);
     backdrop-filter: blur(14px) saturate(160%);
     -webkit-backdrop-filter: blur(14px) saturate(160%);
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.05);
+    border: 1px solid rgba(254, 215, 170, 0.78);
+    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04);
     transition: all 0.2s ease;
 }
 
 .glass-input:focus {
     background: rgba(255, 255, 255, 0.98);
-    border-color: rgba(37, 99, 235, 0.75);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    border-color: rgba(234, 88, 12, 0.78);
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16);
 }
 
 .glass-btn {
-    backdrop-filter: blur(18px) saturate(175%);
-    -webkit-backdrop-filter: blur(18px) saturate(175%);
+    backdrop-filter: blur(16px) saturate(175%);
+    -webkit-backdrop-filter: blur(16px) saturate(175%);
     box-shadow:
-        0 5px 14px -3px rgba(15, 23, 42, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        0 4px 12px -3px rgba(15, 23, 42, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
     position: relative;
     overflow: hidden;
     transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
@@ -120,8 +187,8 @@ body.standalone-body {
 
 .glass-btn:hover {
     box-shadow:
-        0 8px 18px -3px rgba(15, 23, 42, 0.2),
-        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        0 6px 16px -3px rgba(15, 23, 42, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .glass-btn:active {
@@ -135,7 +202,7 @@ body.standalone-body {
     left: -100%;
     width: 65%;
     height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
     transform: skewX(-22deg);
     transition: left 0.55s ease;
 }
@@ -144,92 +211,83 @@ body.standalone-body {
     left: 140%;
 }
 
-.glass-btn-blue {
-    background: linear-gradient(145deg, rgba(59, 130, 246, 0.95) 0%, rgba(29, 78, 216, 0.92) 100%);
-    border: 1px solid rgba(191, 219, 254, 0.6);
+/* Primary Green Glass Buttons (Higher specificity than Tailwind Preflight [type='button']) */
+.glass-btn.glass-btn-green,
+button.glass-btn-green,
+a.glass-btn-green,
+.glass-btn-green {
+    background: linear-gradient(145deg, rgba(34, 197, 94, 0.94) 0%, rgba(21, 128, 61, 0.92) 100%);
+    border: 1px solid rgba(187, 247, 208, 0.75);
     color: #ffffff;
 }
 
-.glass-btn-blue:hover {
-    background: linear-gradient(145deg, rgba(59, 130, 246, 1) 0%, rgba(30, 64, 175, 0.96) 100%);
+.glass-btn.glass-btn-green:hover,
+button.glass-btn-green:hover,
+a.glass-btn-green:hover,
+.glass-btn-green:hover {
+    background: linear-gradient(145deg, rgba(34, 197, 94, 0.98) 0%, rgba(21, 128, 61, 0.97) 100%);
 }
 
-.glass-btn-dark {
-    background: linear-gradient(145deg, rgba(30, 41, 59, 0.94) 0%, rgba(15, 23, 42, 0.9) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.35);
+/* Soft Green Tinted Glass (For Secondary & Option Buttons) */
+.glass-btn.glass-btn-tint-green,
+button.glass-btn-tint-green,
+a.glass-btn-tint-green,
+.glass-btn-tint-green {
+    background: rgba(220, 252, 231, 0.84);
+    border: 1px solid rgba(134, 239, 172, 0.9);
+    color: #166534;
+    box-shadow: 0 3px 10px -3px rgba(22, 163, 74, 0.16);
+}
+
+.glass-btn.glass-btn-tint-green:hover,
+button.glass-btn-tint-green:hover,
+a.glass-btn-tint-green:hover,
+.glass-btn-tint-green:hover {
+    background: rgba(220, 252, 231, 0.96);
+}
+
+/* Golden Glass Button (For 1 Coin Ad-Free Button) */
+.glass-btn.glass-btn-gold,
+button.glass-btn-gold,
+a.glass-btn-gold,
+.glass-btn-gold {
+    background: linear-gradient(145deg, rgba(250, 204, 21, 0.97) 0%, rgba(234, 179, 8, 0.95) 55%, rgba(202, 138, 4, 0.95) 100%);
+    border: 1px solid rgba(254, 249, 195, 0.92);
     color: #ffffff;
+    text-shadow: 0 1px 2px rgba(113, 63, 18, 0.42);
 }
 
-.glass-btn-dark:hover {
-    background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.96) 100%);
+.glass-btn.glass-btn-gold:hover,
+button.glass-btn-gold:hover,
+a.glass-btn-gold:hover,
+.glass-btn-gold:hover {
+    background: linear-gradient(145deg, rgba(250, 204, 21, 1) 0%, rgba(202, 138, 4, 0.98) 100%);
 }
 
-.glass-btn-emerald {
-    background: linear-gradient(145deg, rgba(16, 185, 129, 0.92) 0%, rgba(5, 150, 105, 0.88) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    color: #ffffff;
-}
-
-.glass-btn-emerald:hover {
-    background: linear-gradient(145deg, rgba(16, 185, 129, 0.98) 0%, rgba(5, 150, 105, 0.95) 100%);
-}
-
-.glass-btn-frost {
-    background: rgba(255, 255, 255, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.94);
-    color: #1e293b;
-    box-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.08);
-}
-
-.glass-btn-frost:hover {
-    background: rgba(255, 255, 255, 0.96);
-}
-
-.glass-btn-tint-blue {
-    background: rgba(219, 234, 254, 0.82);
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    color: #1d4ed8;
-    box-shadow: 0 3px 10px -3px rgba(37, 99, 235, 0.16);
-}
-
-.glass-btn-tint-blue:hover {
-    background: rgba(219, 234, 254, 0.96);
-}
-
-.glass-btn-tint-indigo {
-    background: rgba(224, 231, 255, 0.82);
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    color: #3730a3;
-    box-shadow: 0 3px 10px -3px rgba(67, 56, 202, 0.16);
-}
-
-.glass-btn-tint-indigo:hover {
-    background: rgba(224, 231, 255, 0.96);
-}
-
-/* Telegram Mini App 9:16 Full-Height Portrait Container (No Outer Curve) */
+/* Telegram Mini App 9:16 Fixed Portrait Container (Locked on Virtual Keyboard Open) */
 .tma-9-16-frame {
     width: 100%;
-    height: 100dvh;
-    max-width: min(100vw, calc(100dvh * 9 / 16));
+    height: 100svh;
+    height: var(--fixed-vh, 100svh);
+    max-width: min(var(--fixed-vw, 100vw), calc(var(--fixed-vh, 100svh) * 9 / 16));
     aspect-ratio: 9 / 16;
     padding: 0;
 }
 
-/* Enhanced 3D Sticker, 3D Logo & 3D Banner Gloss Styling */
-.sticker-3d {
+/* 3D Styling Reserved for Brand Logo & Star Tasks Tab Banner Only */
+.logo-3d {
     position: relative;
     border-radius: 13px;
     box-shadow:
-        0 8px 18px -3px rgba(15, 23, 42, 0.3),
-        0 3px 8px -1px rgba(37, 99, 235, 0.24),
-        inset 0 2px 4px rgba(255, 255, 255, 0.88),
-        inset 0 -4px 7px rgba(15, 23, 42, 0.35);
+        0 8px 18px -3px rgba(15, 23, 42, 0.28),
+        0 3px 8px -1px rgba(234, 88, 12, 0.28),
+        inset 0 2px 4px rgba(255, 255, 255, 0.85),
+        inset 0 -4px 7px rgba(124, 45, 18, 0.38);
     border: 1.5px solid rgba(255, 255, 255, 0.9);
     overflow: hidden;
 }
 
-.sticker-3d::before {
+.logo-3d::before {
     content: "";
     position: absolute;
     top: -42%;
@@ -243,25 +301,53 @@ body.standalone-body {
 
 .banner-3d {
     position: relative;
-    border-radius: 15px;
+    border-radius: 18px;
+    transform: perspective(850px) rotateX(1.5deg);
+    transform-style: preserve-3d;
     box-shadow:
-        0 14px 26px -6px rgba(15, 23, 42, 0.32),
-        0 4px 12px -2px rgba(37, 99, 235, 0.25),
-        inset 0 2px 3px rgba(255, 255, 255, 0.65),
-        inset 0 -4px 8px rgba(0, 0, 0, 0.38);
-    border: 1.5px solid rgba(255, 255, 255, 0.72);
+        0 5px 0 #9a3412,
+        0 18px 34px -6px rgba(124, 45, 18, 0.5),
+        0 6px 14px -2px rgba(234, 88, 12, 0.36),
+        inset 0 2px 3px rgba(255, 255, 255, 0.85),
+        inset 0 -4px 10px rgba(124, 45, 18, 0.45);
+    border: 1.5px solid rgba(255, 247, 237, 0.88);
     overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.banner-3d:active {
+    transform: perspective(850px) rotateX(0deg) translateY(3px);
+    box-shadow:
+        0 2px 0 #9a3412,
+        0 10px 20px -4px rgba(124, 45, 18, 0.42),
+        inset 0 2px 3px rgba(255, 255, 255, 0.78);
 }
 
 .banner-3d::before {
     content: "";
     position: absolute;
-    top: -55%;
-    left: -15%;
-    width: 90%;
-    height: 115%;
-    background: radial-gradient(circle at top left, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0) 68%);
+    top: -38%;
+    left: -12%;
+    width: 124%;
+    height: 62%;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.02) 100%);
+    border-radius: 50%;
     pointer-events: none;
+    z-index: 2;
+}
+
+.banner-3d-art {
+    filter: contrast(1.06) saturate(1.1);
+}
+
+.banner-3d-scrim {
+    background: linear-gradient(
+        90deg,
+        rgba(67, 20, 7, 0.74) 0%,
+        rgba(124, 45, 18, 0.36) 44%,
+        rgba(234, 88, 12, 0) 68%
+    );
+    z-index: 1;
 }
 
 @keyframes stickerFloat {

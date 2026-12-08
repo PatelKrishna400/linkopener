@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
     <title>LinkOpener — Admin Panel</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -12,243 +12,210 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <!-- Telegram Mini App SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Firebase SDK (Compat for HTTPS, localhost, and file://) -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
     <!-- Shared & Admin Styles -->
-    <link rel="stylesheet" href="../shared/shared.css">
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="../shared/shared.css?v=20261209h">
+    <link rel="stylesheet" href="admin.css?v=20261209h">
 </head>
-<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-black m-0 p-0">
+<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center m-0 p-0">
 
-    <!-- Telegram Mini App 9:16 Portrait Admin Shell (3D Blue LinkOpener Edition) -->
+    <!-- Telegram Mini App 9:16 Portrait Admin Shell (Unified Orange Glass Edition) -->
     <div id="admin-shell" class="tma-9-16-frame glass-shell flex flex-col overflow-hidden relative rounded-none">
 
-        <!-- Soft Blue Ambient Background Orbs -->
-        <div class="pointer-events-none absolute -top-14 -left-14 w-52 h-52 bg-gradient-to-br from-blue-400/35 via-sky-300/25 to-white/40 blur-2xl animate-orb"></div>
-        <div class="pointer-events-none absolute top-1/2 -right-16 w-56 h-56 bg-gradient-to-tr from-cyan-300/30 via-sky-200/20 to-white/40 blur-2xl animate-orb orb-delay-mid"></div>
-        <div class="pointer-events-none absolute -bottom-14 left-8 w-52 h-52 bg-gradient-to-tr from-indigo-400/30 via-blue-300/20 to-white/40 blur-2xl animate-orb orb-delay-late"></div>
+        <!-- Soft Orange Ambient Background Orbs -->
+        <div class="pointer-events-none absolute -top-14 -left-14 w-52 h-52 bg-gradient-to-br from-orange-400/35 via-amber-300/25 to-white/40 blur-2xl animate-orb"></div>
+        <div class="pointer-events-none absolute top-1/2 -right-16 w-56 h-56 bg-gradient-to-tr from-amber-300/30 via-orange-200/20 to-white/40 blur-2xl animate-orb orb-delay-mid"></div>
+        <div class="pointer-events-none absolute -bottom-14 left-8 w-52 h-52 bg-gradient-to-tr from-orange-500/25 via-yellow-200/20 to-white/40 blur-2xl animate-orb orb-delay-late"></div>
 
         <!-- Static Top Header -->
-        <header id="admin-header" class="glass-bar border-b px-2.5 py-2 flex items-center justify-between shrink-0 z-20">
+        <header id="admin-header" class="glass-bar border-b px-3 py-2 flex items-center justify-between shrink-0 z-20">
             <button type="button" id="admin-brand-home-btn" class="flex items-center gap-2 text-left group">
-                <!-- 3D Beveled LinkOpener Logo -->
-                <div class="w-9 h-9 sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950 flex items-center justify-center shrink-0">
-                    <svg viewBox="0 0 40 40" class="w-6 h-6 drop-shadow-[0_3px_3px_rgba(15,23,42,0.5)]" fill="none">
+                <!-- 3D Orange Brand Logo -->
+                <div class="w-9 h-9 logo-3d bg-gradient-to-br from-amber-400 via-orange-500 to-orange-800 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 40 40" class="w-6 h-6 drop-shadow-[0_3px_3px_rgba(124,45,18,0.45)]" fill="none">
                         <defs>
                             <linearGradient id="adminLogoChain3d" x1="6" y1="6" x2="34" y2="34" gradientUnits="userSpaceOnUse">
                                 <stop offset="0%" stop-color="#FFFFFF"/>
-                                <stop offset="55%" stop-color="#E0F2FE"/>
-                                <stop offset="100%" stop-color="#38BDF8"/>
+                                <stop offset="55%" stop-color="#FEF3C7"/>
+                                <stop offset="100%" stop-color="#FDBA74"/>
                             </linearGradient>
                         </defs>
-                        <path d="M16 24L24 16M13.5 18.5L10.5 21.5C8.2 23.8 8.2 27.4 10.5 29.7C12.8 32 16.4 32 18.7 29.7L21.7 26.7M18.3 13.3L21.3 10.3C23.6 8 27.2 8 29.5 10.3C31.8 12.6 31.8 16.2 29.5 18.5L26.5 21.5" stroke="#0F172A" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" transform="translate(0, 1.2)"/>
+                        <path d="M16 24L24 16M13.5 18.5L10.5 21.5C8.2 23.8 8.2 27.4 10.5 29.7C12.8 32 16.4 32 18.7 29.7L21.7 26.7M18.3 13.3L21.3 10.3C23.6 8 27.2 8 29.5 10.3C31.8 12.6 31.8 16.2 29.5 18.5L26.5 21.5" stroke="#431407" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" transform="translate(0, 1.2)"/>
                         <path d="M16 24L24 16M13.5 18.5L10.5 21.5C8.2 23.8 8.2 27.4 10.5 29.7C12.8 32 16.4 32 18.7 29.7L21.7 26.7M18.3 13.3L21.3 10.3C23.6 8 27.2 8 29.5 10.3C31.8 12.6 31.8 16.2 29.5 18.5L26.5 21.5" stroke="url(#adminLogoChain3d)" stroke-width="3.6" stroke-linecap="round"/>
                         <circle cx="30" cy="10" r="2" fill="#FFFFFF"/>
                     </svg>
                 </div>
                 <div>
                     <h1 class="text-xs font-black tracking-tight text-slate-900 leading-none">LinkOpener</h1>
-                    <span class="text-[8px] font-extrabold text-blue-600 uppercase tracking-wider block mt-0.5">Admin Panel</span>
+                    <span class="text-[8px] font-extrabold text-orange-600 uppercase tracking-wider block mt-0.5">Admin Panel</span>
                 </div>
             </button>
 
             <div class="flex items-center gap-1.5">
-                <div class="glass-card px-2 py-1 rounded-lg flex items-center gap-1.5 text-[11px] font-extrabold">
+                <div class="glass-card px-2.5 py-1 rounded-xl flex items-center gap-1.5 text-[11px] font-extrabold">
                     <span class="flex items-center gap-1 text-amber-600">
                         <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
                         <span id="header-stars-count">0</span>
                     </span>
                     <span class="text-slate-300">|</span>
-                    <span class="flex items-center gap-1 text-blue-600">
+                    <span class="flex items-center gap-1 text-orange-600">
                         <i class="fa-solid fa-coins text-amber-500 text-[10px]"></i>
                         <span id="header-coins-count">1</span>
                     </span>
                 </div>
 
-                <button type="button" id="btn-go-user-panel" title="Back to User Panel" class="w-8 h-8 rounded-full sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950 flex items-center justify-center text-white">
-                    <i class="fa-solid fa-house text-[11px] drop-shadow"></i>
+                <button type="button" id="btn-go-user-panel" title="Return to Home" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold flex items-center gap-1 shrink-0">
+                    <i class="fa-solid fa-house text-[10px]"></i>
+                    <span>Home</span>
                 </button>
             </div>
         </header>
 
-        <!-- Scrollable Admin Workspace -->
-        <main id="admin-main" class="flex-1 overflow-y-auto p-2 space-y-2 z-10">
+        <!-- Scrollable Admin Workspace (Consistent Simple Glass Theme) -->
+        <main id="admin-main" class="flex-1 overflow-y-auto p-2.5 space-y-2.5 z-10">
 
-            <div id="view-admin" class="space-y-2 animate-view">
+            <div id="view-admin" class="space-y-2.5 animate-view">
 
-                <!-- Admin Login Box with 3D Blue Shield Banner -->
-                <div id="admin-login-box" class="glass-card rounded-xl p-2.5 space-y-2">
-                    <div class="banner-3d bg-gradient-to-r from-slate-950 via-blue-900 to-sky-600 p-2.5 text-white flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0 relative z-10">
-                            <div class="w-11 h-11 sticker-3d bg-gradient-to-br from-sky-300 via-blue-600 to-indigo-950 flex items-center justify-center shrink-0">
-                                <svg viewBox="0 0 44 44" class="w-7 h-7 drop-shadow-[0_3px_3px_rgba(15,23,42,0.5)]" fill="none">
-                                    <path d="M22 5L35 10.5V20.5C35 29.4 29.3 36.4 22 39C14.7 36.4 9 29.4 9 20.5V10.5L22 5Z" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="2"/>
-                                    <path d="M22 5L9 10.5V20.5C9 29.4 14.7 36.4 22 39V5Z" fill="#BAE6FD" fill-opacity="0.5"/>
-                                    <path d="M16.5 22L20 25.5L28 17.5" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </div>
-                            <div class="min-w-0 leading-tight">
-                                <span class="text-[8px] font-black uppercase tracking-wider text-sky-200 block">Secure Vault</span>
-                                <h2 class="text-xs font-black text-white truncate">Admin Control Login</h2>
-                            </div>
+                <!-- Admin Login Box (Salted Hash Verified — Zero Credentials in Code) -->
+                <div id="admin-login-box" class="glass-card rounded-2xl p-3 space-y-2.5">
+                    <div class="flex items-center gap-2.5 pb-1.5 border-b border-orange-200/50">
+                        <div class="w-10 h-10 glass-icon rounded-xl flex items-center justify-center text-orange-600 shrink-0">
+                            <i class="fa-solid fa-shield-halved text-base"></i>
                         </div>
-                        <button type="button" id="btn-admin-login-home" class="glass-btn glass-btn-frost px-2 py-1 rounded-lg text-[11px] font-extrabold shrink-0 relative z-10">
-                            Home
-                        </button>
+                        <div class="min-w-0 leading-tight">
+                            <span class="text-[8px] font-black uppercase tracking-wider text-orange-600 block">Encrypted Vault</span>
+                            <h2 class="text-xs font-black text-slate-900 truncate">Admin Control Login</h2>
+                        </div>
                     </div>
 
-                    <div class="space-y-2">
+                    <form id="admin-login-form" class="glass-subcard rounded-xl p-2 space-y-2" novalidate>
                         <div class="relative">
                             <i class="fa-solid fa-user text-slate-400 text-[11px] absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="admin-user-input" placeholder="Admin ID" autocomplete="username" class="glass-input w-full rounded-lg pl-7 pr-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="text" id="admin-user-input" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="glass-input w-full rounded-lg pl-7 pr-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
                         </div>
                         <div class="relative">
                             <i class="fa-solid fa-lock text-slate-400 text-[11px] absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-                            <input type="password" id="admin-pass-input" placeholder="Passcode" autocomplete="current-password" class="glass-input w-full rounded-lg pl-7 pr-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="password" id="admin-pass-input" placeholder="Password" autocomplete="current-password" class="glass-input w-full rounded-lg pl-7 pr-2.5 py-2 text-xs font-bold text-slate-900 outline-none" />
                         </div>
-                        <button type="button" id="btn-admin-login" class="glass-btn glass-btn-blue w-full py-2 rounded-lg text-xs font-extrabold tracking-wide">
+                        <button type="submit" id="btn-admin-login" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white w-full py-2 rounded-xl text-xs font-extrabold tracking-wide">
                             Login to Dashboard
                         </button>
+                    </form>
+
+                    <div class="flex items-center justify-center gap-1.5 text-[10px] font-semibold text-slate-500">
+                        <i class="fa-solid fa-lock text-orange-500 text-[9px]"></i>
+                        <span>Protected Admin Access</span>
                     </div>
                 </div>
 
-                <!-- Admin Authenticated Workspace -->
-                <div id="admin-workspace" class="hidden space-y-2">
-
-                    <!-- 3D Blue Admin Studio Banner -->
-                    <div class="banner-3d bg-gradient-to-r from-slate-950 via-blue-900 to-indigo-700 p-2.5 text-white flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0 relative z-10">
-                            <div class="w-11 h-11 sticker-3d animate-sticker bg-gradient-to-br from-sky-200 via-blue-500 to-indigo-900 flex items-center justify-center shrink-0">
-                                <svg viewBox="0 0 44 44" class="w-7 h-7 drop-shadow-[0_3px_3px_rgba(15,23,42,0.5)]" fill="none">
-                                    <polygon points="22,6 36,14 36,30 22,38 8,30 8,14" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="2"/>
-                                    <polygon points="22,6 8,14 8,30 22,38" fill="#BAE6FD" fill-opacity="0.5"/>
-                                    <circle cx="22" cy="22" r="5.5" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.5"/>
-                                </svg>
-                            </div>
-                            <div class="min-w-0 leading-tight">
-                                <span class="text-[8px] font-black uppercase tracking-wider text-sky-200 block">LinkOpener Studio</span>
-                                <h3 class="text-xs font-black text-white truncate">Manage Tasks, Banner, Links &amp; 5 Ads</h3>
-                            </div>
-                        </div>
-                        <span class="px-2 py-0.5 rounded bg-white/15 border border-white/25 text-[9px] font-black text-sky-200 shrink-0 relative z-10">LIVE</span>
-                    </div>
+                <!-- Admin Authenticated Workspace (No Top Banner) -->
+                <div id="admin-workspace" class="hidden space-y-2.5">
 
                     <!-- Tab 1: Star Tasks & Banner Manager -->
-                    <div id="admin-tab-tasks" class="space-y-2">
+                    <div id="admin-tab-tasks" class="space-y-2.5">
                         <!-- Add / Edit Star Task -->
-                        <div class="glass-card rounded-xl p-2.5 space-y-1.5">
-                            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                                <i class="fa-solid fa-star text-amber-500"></i>
-                                <span id="task-form-heading">Add Star Task (+50 Stars)</span>
-                            </h3>
-                            <input type="text" id="new-task-title" placeholder="Task Title (e.g. Join Channel)" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="url" id="new-task-url" placeholder="Task URL (https://...)" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                        <div class="glass-card rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-star text-orange-500"></i>
+                                    <span id="task-form-heading">Add Star Task (+50 Stars)</span>
+                                </h3>
+                                <span id="firebase-status-tasks" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">Cloud DB</span>
+                            </div>
+                            <input type="text" id="new-task-title" placeholder="Task Title (e.g. Join Channel)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="url" id="new-task-url" placeholder="Task URL (https://...)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
                             <div class="flex gap-1.5">
-                                <input type="text" id="new-task-code" placeholder="Verify Code" class="glass-input flex-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold uppercase text-slate-900 outline-none" />
-                                <button type="button" id="btn-gen-task-code" class="glass-btn glass-btn-frost px-2.5 rounded-lg text-[11px] font-extrabold">
+                                <input type="text" id="new-task-code" placeholder="Verify Code" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                                <button type="button" id="btn-gen-task-code" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-2.5 rounded-xl text-[11px] font-extrabold">
                                     Generate
                                 </button>
                             </div>
                             <div class="flex gap-1.5">
-                                <button type="button" id="btn-add-task" class="glass-btn glass-btn-blue flex-1 py-1.5 rounded-lg text-xs font-extrabold">
+                                <button type="button" id="btn-add-task" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
                                     Add Star Task
                                 </button>
-                                <button type="button" id="btn-cancel-edit-task" class="hidden glass-btn glass-btn-frost px-3 py-1.5 rounded-lg text-xs font-extrabold">
+                                <button type="button" id="btn-cancel-edit-task" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
                                     Cancel
                                 </button>
                             </div>
                         </div>
 
                         <!-- Saved Star Tasks List -->
-                        <div class="glass-card rounded-xl p-2.5 space-y-1.5">
+                        <div class="glass-card rounded-2xl p-3 space-y-2">
                             <div class="flex items-center justify-between">
                                 <h4 class="text-[11px] font-extrabold text-slate-900">Saved Star Tasks</h4>
-                                <span id="admin-tasks-count" class="text-[10px] font-bold text-slate-500">0</span>
+                                <span id="admin-tasks-count" class="glass-pill-orange text-[10px] font-extrabold px-2 py-0.5 rounded-lg">0</span>
                             </div>
                             <div id="admin-tasks-list" class="space-y-1.5"></div>
                             <div id="admin-tasks-pagination" class="flex items-center justify-between"></div>
                         </div>
 
                         <!-- Edit Star Earning Task Banner Card -->
-                        <div class="glass-card rounded-xl p-2.5 space-y-1.5">
+                        <div class="glass-card rounded-2xl p-3 space-y-1.5">
                             <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                                <i class="fa-solid fa-panorama text-blue-600"></i>
+                                <i class="fa-solid fa-panorama text-orange-600"></i>
                                 Edit Star Earning Task Banner
                             </h3>
-                            <input type="text" id="banner-badge-input" placeholder="Badge Text (e.g. +50 Stars / Task)" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="text" id="banner-title-input" placeholder="Home Banner Title" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="text" id="banner-subtitle-input" placeholder="Home Banner Subtitle" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
-                            <input type="text" id="banner-gift-title-input" placeholder="Tasks Page Banner Title" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="text" id="banner-gift-subtitle-input" placeholder="Tasks Page Banner Subtitle" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
+                            <input type="text" id="banner-badge-input" placeholder="Badge Text (e.g. +50 Stars / Task)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="text" id="banner-title-input" placeholder="Home Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="text" id="banner-subtitle-input" placeholder="Home Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
+                            <input type="text" id="banner-gift-title-input" placeholder="Tasks Page Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="text" id="banner-gift-subtitle-input" placeholder="Tasks Page Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
                             <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                                <button type="button" id="btn-reset-star-banner" class="glass-btn glass-btn-frost py-1.5 rounded-lg text-xs font-extrabold">
+                                <button type="button" id="btn-reset-star-banner" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 py-2 rounded-xl text-xs font-extrabold">
                                     Reset Default
                                 </button>
-                                <button type="button" id="btn-save-star-banner" class="glass-btn glass-btn-blue py-1.5 rounded-lg text-xs font-extrabold">
+                                <button type="button" id="btn-save-star-banner" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white py-2 rounded-xl text-xs font-extrabold">
                                     Save Banner
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Tab 2: Links Manager (URL + Code + Edit) -->
-                    <div id="admin-tab-links" class="hidden space-y-2">
-                        <div class="glass-card rounded-xl p-2.5 space-y-1.5">
+                    <!-- Tab 2: Links Manager (URL + Flexible Code + Eye Open Count + Edit/Delete) -->
+                    <div id="admin-tab-links" class="hidden space-y-2.5">
+                        <div class="glass-card rounded-2xl p-3 space-y-2">
                             <div class="flex items-center justify-between gap-2">
                                 <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-link text-blue-600"></i>
+                                    <i class="fa-solid fa-link text-orange-600"></i>
                                     <span id="link-form-heading">Add Protected Link</span>
                                 </h3>
-                                <span id="admin-links-steps-badge" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700">5 Ad Steps</span>
+                                <span class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">5 MCQ Steps</span>
                             </div>
-                            <input type="url" id="new-link-url" placeholder="Destination Link URL (https://...)" class="glass-input w-full rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="url" id="new-link-url" placeholder="Destination Link URL (https://...)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
                             <div class="flex gap-1.5">
-                                <input type="text" id="new-link-code" placeholder="Access Code" class="glass-input flex-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold uppercase text-slate-900 outline-none" />
-                                <button type="button" id="btn-gen-link-code" class="glass-btn glass-btn-frost px-2.5 rounded-lg text-[11px] font-extrabold">
+                                <input type="text" id="new-link-code" placeholder="Code (e.g. trsd-36, 235353, 235ew4)" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                                <button type="button" id="btn-gen-link-code" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-2.5 rounded-xl text-[11px] font-extrabold">
                                     Generate
                                 </button>
                             </div>
                             <div class="flex gap-1.5">
-                                <button type="button" id="btn-add-link" class="glass-btn glass-btn-blue flex-1 py-1.5 rounded-lg text-xs font-extrabold">
+                                <button type="button" id="btn-add-link" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
                                     Save Link &amp; Code
                                 </button>
-                                <button type="button" id="btn-cancel-edit-link" class="hidden glass-btn glass-btn-frost px-3 py-1.5 rounded-lg text-xs font-extrabold">
+                                <button type="button" id="btn-cancel-edit-link" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
                                     Cancel
                                 </button>
                             </div>
                         </div>
 
-                        <div class="glass-card rounded-xl p-2.5 space-y-1.5">
-                            <div class="flex items-center justify-between">
+                        <div class="glass-card rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
                                 <h4 class="text-[11px] font-extrabold text-slate-900">Saved Links</h4>
-                                <span id="admin-links-count" class="text-[10px] font-bold text-slate-500">0</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="glass-pill-orange text-[10px] font-extrabold px-2 py-0.5 rounded-lg flex items-center gap-1" title="Total Link Views">
+                                        <i class="fa-solid fa-eye text-[9px]"></i>
+                                        <span id="admin-links-total-opens">0</span>
+                                        <span class="text-[9px] font-bold">views</span>
+                                    </span>
+                                    <span id="admin-links-count" class="text-[10px] font-bold text-slate-500">0</span>
+                                </div>
                             </div>
                             <div id="admin-links-list" class="space-y-1.5"></div>
                             <div id="admin-links-pagination" class="flex items-center justify-between"></div>
-                        </div>
-                    </div>
-
-                    <!-- Tab 3: 5 Sponsor Ads Manager (Up to 3 Links + 1 Timer per Ad) -->
-                    <div id="admin-tab-ads" class="hidden space-y-2">
-                        <div class="glass-card rounded-xl p-2.5 space-y-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-rectangle-ad text-blue-600"></i>
-                                    Sponsor Ads Manager
-                                </h3>
-                                <span id="admin-ads-count" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700">5 Ads</span>
-                            </div>
-                            <p class="text-[10px] font-medium text-slate-500">
-                                Up to 3 optional sponsor links sharing 1 timer for each ad.
-                            </p>
-                            <div id="admin-ads-form-list" class="space-y-2"></div>
-                            <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                                <button type="button" id="btn-add-more-ad" class="glass-btn glass-btn-frost py-1.5 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1">
-                                    <i class="fa-solid fa-plus text-[10px] text-blue-600"></i>
-                                    Add More Ad
-                                </button>
-                                <button type="button" id="btn-save-ads" class="glass-btn glass-btn-blue py-1.5 rounded-lg text-xs font-extrabold">
-                                    Save All Ads
-                                </button>
-                            </div>
                         </div>
                     </div>
 
@@ -257,22 +224,18 @@
 
         </main>
 
-        <!-- Static Bottom Admin Menu Bar (Visible when Admin is Logged In) -->
-        <nav id="admin-bottom-nav" class="hidden glass-bar border-t px-2 py-1.5 shrink-0 z-20">
-            <div class="grid grid-cols-4 gap-1.5">
-                <button type="button" id="nav-admin-tasks" class="glass-btn glass-btn-blue py-1 px-1 rounded-lg flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
+        <!-- Static Bottom Admin Menu Bar (3 Green Glass Menu Tabs) -->
+        <nav id="admin-bottom-nav" class="hidden glass-bar border-t px-2.5 py-1.5 shrink-0 z-20">
+            <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="nav-admin-tasks" class="glass-btn glass-btn-green py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
                     <i class="fa-solid fa-star text-[11px]"></i>
                     <span>Star Tasks</span>
                 </button>
-                <button type="button" id="nav-admin-links" class="glass-btn glass-btn-frost py-1 px-1 rounded-lg flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
+                <button type="button" id="nav-admin-links" class="glass-btn glass-btn-tint-green py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
                     <i class="fa-solid fa-link text-[11px]"></i>
                     <span>Links</span>
                 </button>
-                <button type="button" id="nav-admin-ads" class="glass-btn glass-btn-frost py-1 px-1 rounded-lg flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
-                    <i class="fa-solid fa-rectangle-ad text-[11px]"></i>
-                    <span>Ads (<span id="nav-ads-count">5</span>)</span>
-                </button>
-                <button type="button" id="btn-admin-logout" class="glass-btn glass-btn-tint-indigo py-1 px-1 rounded-lg flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
+                <button type="button" id="btn-admin-logout" class="glass-btn glass-btn-tint-green py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
                     <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
                     <span>Logout</span>
                 </button>
@@ -282,14 +245,14 @@
         <!-- Custom Glass Toast Notification -->
         <div id="toast-banner" class="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300">
             <div class="glass-card px-3 py-1.5 rounded-xl shadow-xl flex items-center gap-1.5 text-[11px] font-extrabold text-slate-900 border border-white">
-                <i id="toast-icon" class="fa-solid fa-circle-info text-blue-600"></i>
+                <i id="toast-icon" class="fa-solid fa-circle-info text-orange-600"></i>
                 <span id="toast-message">Notification</span>
             </div>
         </div>
 
     </div>
 
-    <script src="../shared/shared.js"></script>
-    <script src="admin.js"></script>
+    <script src="../shared/shared.js?v=20261209h"></script>
+    <script src="admin.js?v=20261209h"></script>
 </body>
 </html>

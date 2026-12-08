@@ -5,15 +5,20 @@
     if (!Shared) return;
 
     Shared.initTelegramWebApp();
+    Shared.initFirebase();
 
-    let appState = Shared.loadAppState();
+    const TOTAL_STEPS = 5;
+
+    let adminData = Shared.loadAdminDataLocal();
+    let userProgress = Shared.loadUserProgress();
     let userTasksPage = 1;
     let activeUnlockSession = null;
-    let unlockTimerInterval = null;
     let currentView = 'home';
+    let isSubmittingStep = false;
+    const activeAdTaskIds = new Set();
 
     function renderStarBannerUI() {
-        const banner = appState.starBanner || Shared.DEFAULT_STAR_BANNER;
+        const banner = adminData.starBanner || Shared.DEFAULT_STAR_BANNER;
 
         const homeBadge = document.getElementById('home-star-banner-badge');
         const homeTitle = document.getElementById('home-star-banner-title');
@@ -29,7 +34,7 @@
     }
 
     function updateBalancesUI() {
-        Shared.updateHeaderBalances(appState);
+        Shared.updateHeaderBalances(userProgress);
         renderStarBannerUI();
 
         const tasksStars = document.getElementById('tasks-view-stars');
@@ -37,24 +42,16 @@
         const starGiftBar = document.getElementById('star-gift-bar');
         const milestoneLabel = document.getElementById('milestone-counter-label');
         const milestoneBar = document.getElementById('milestone-progress-bar');
-        const stepsBadge = document.getElementById('home-steps-badge');
 
-        if (tasksStars) tasksStars.textContent = appState.stars;
+        if (tasksStars) tasksStars.textContent = userProgress.stars;
 
-        const starProgress = Math.min(appState.stars, 500);
+        const starProgress = Math.min(userProgress.stars, 500);
         if (starGiftCounter) starGiftCounter.textContent = `${starProgress} / 500 ★`;
         if (starGiftBar) starGiftBar.style.width = `${(starProgress / 500) * 100}%`;
 
-        const openProgress = Math.min(appState.milestoneOpens, 50);
+        const openProgress = Math.min(userProgress.milestoneOpens, 50);
         if (milestoneLabel) milestoneLabel.textContent = `${openProgress} / 50`;
         if (milestoneBar) milestoneBar.style.width = `${(openProgress / 50) * 100}%`;
-
-        if (stepsBadge) {
-            const activeCount = Shared.getActiveSponsorAds(appState).length;
-            stepsBadge.textContent = activeCount === 0
-                ? 'Instant'
-                : `${activeCount} Step${activeCount === 1 ? '' : 's'}`;
-        }
     }
 
     function hideAllUserViews() {
@@ -87,61 +84,156 @@
         global.location.href = '../admin/index.html';
     }
 
-    function recordCodeOpenMilestone() {
-        appState.milestoneOpens += 1;
-        if (appState.milestoneOpens >= 50) {
-            appState.milestoneOpens = 0;
-            appState.coins += 1;
+    function recordCodeOpenMilestone(linkId) {
+        Shared.incrementLinkOpenCount(linkId);
+
+        userProgress.milestoneOpens += 1;
+        if (userProgress.milestoneOpens >= 50) {
+            userProgress.milestoneOpens = 0;
+            userProgress.coins += 1;
             Shared.showToast('Milestone Reached! +1 Free Coin Added!', 'success');
         }
-        appState = Shared.saveAppState(appState);
+        userProgress = Shared.saveUserProgress(userProgress);
         updateBalancesUI();
     }
 
     function findLinkByCode(rawCode) {
-        const clean = (rawCode || '').trim().toUpperCase();
+        const clean = (rawCode || '').trim().toLowerCase();
         if (!clean) return null;
-        return appState.links.find(l => (l.code || '').toUpperCase() === clean) || null;
+        return adminData.links.find(l => (l.code || '').trim().toLowerCase() === clean) || null;
+    }
+
+    // Random 14-Character Maths MCQ Generator (5 x 2-digit numbers + 4 ops: +, -, *, /)
+    function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
+    function evaluateMathParts(nums, ops) {
+        const values = [nums[0]];
+        const addOps = [];
+
+        for (let i = 0; i < ops.length; i++) {
+            const op = ops[i];
+            const nextVal = nums[i + 1];
+            if (op === '*') {
+                values[values.length - 1] = values[values.length - 1] * nextVal;
+            } else if (op === '/') {
+                values[values.length - 1] = values[values.length - 1] / nextVal;
+            } else {
+                addOps.push(op);
+                values.push(nextVal);
+            }
+        }
+
+        let total = values[0];
+        for (let j = 0; j < addOps.length; j++) {
+            total = addOps[j] === '+' ? total + values[j + 1] : total - values[j + 1];
+        }
+        return total;
+    }
+
+    function formatMathAnswer(val) {
+        const rounded = Math.round(val * 100) / 100;
+        if (Object.is(rounded, -0)) return '0';
+        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+    }
+
+    function generateMathMcqQuestion() {
+        const ops = shuffleArray(['+', '-', '*', '/']);
+        const nums = [];
+        for (let i = 0; i < 5; i++) {
+            const prevOp = i > 0 ? ops[i - 1] : null;
+            const min = prevOp === '/' ? 2 : 1;
+            const val = min + Math.floor(Math.random() * (99 - min + 1));
+            nums.push(val);
+        }
+
+        const parts = nums.map(n => String(n).padStart(2, '0'));
+        const expr = `${parts[0]}${ops[0]}${parts[1]}${ops[1]}${parts[2]}${ops[2]}${parts[3]}${ops[3]}${parts[4]}`;
+        const rawAnswer = evaluateMathParts(nums, ops);
+        const roundedCorrect = Math.round(rawAnswer * 100) / 100;
+        const correctLabel = formatMathAnswer(roundedCorrect);
+        const isInt = Number.isInteger(roundedCorrect);
+
+        const offsets = isInt
+            ? shuffleArray([-3, -2, -1, 1, 2, 3, -5, 5, -4, 4, -7, 7])
+            : shuffleArray([-1.5, -0.75, -0.35, 0.35, 0.75, 1.5, -2.25, 2.25, -1.1, 1.1, -0.5, 0.5]);
+
+        const usedLabels = new Set([correctLabel]);
+        const options = [{
+            label: correctLabel,
+            isCorrect: true,
+            adUrl: Shared.getRandomAdLink()
+        }];
+
+        for (let i = 0; i < offsets.length && options.length < 4; i++) {
+            const candidateVal = roundedCorrect + offsets[i];
+            const candidateLabel = isInt
+                ? String(Math.round(candidateVal))
+                : formatMathAnswer(candidateVal);
+            if (!usedLabels.has(candidateLabel)) {
+                usedLabels.add(candidateLabel);
+                options.push({
+                    label: candidateLabel,
+                    isCorrect: false,
+                    adUrl: Shared.getRandomAdLink()
+                });
+            }
+        }
+
+        let fallbackOffset = 1;
+        while (options.length < 4) {
+            const candidateLabel = isInt
+                ? String(roundedCorrect + fallbackOffset)
+                : formatMathAnswer(roundedCorrect + fallbackOffset * 0.45);
+            if (!usedLabels.has(candidateLabel)) {
+                usedLabels.add(candidateLabel);
+                options.push({
+                    label: candidateLabel,
+                    isCorrect: false,
+                    adUrl: Shared.getRandomAdLink()
+                });
+            }
+            fallbackOffset += 1;
+        }
+
+        return {
+            expr,
+            options: shuffleArray(options)
+        };
     }
 
     function startNormalUnlock() {
         const input = document.getElementById('code-input');
-        const code = input ? input.value.trim().toUpperCase() : '';
-        if (!code) {
+        const rawCode = input ? input.value.trim() : '';
+        if (!rawCode) {
             Shared.showToast('Please enter an access code first', 'error');
             return;
         }
-        const linkObj = findLinkByCode(code);
+        const linkObj = findLinkByCode(rawCode);
         if (!linkObj) {
-            Shared.showToast('Invalid code! Try MOVIE01 or check Admin', 'error');
+            Shared.showToast('Invalid code! Check your code or Admin panel', 'error');
             return;
         }
 
-        const activeAds = Shared.getActiveSponsorAds(appState);
         const successCard = document.getElementById('unlock-success-card');
         if (successCard) successCard.classList.add('hidden');
 
-        if (activeAds.length === 0) {
-            activeUnlockSession = {
-                linkObj,
-                ads: [],
-                currentStep: 0,
-                totalSteps: 0,
-                secondsLeft: 0
-            };
-            recordCodeOpenMilestone();
-            switchView('unlock');
-            completeUnlockFlow();
-            Shared.showToast('Link unlocked!', 'success');
-            return;
-        }
-
+        isSubmittingStep = false;
         activeUnlockSession = {
             linkObj,
-            ads: activeAds,
             currentStep: 1,
-            totalSteps: activeAds.length,
-            secondsLeft: activeAds[0].timerSeconds || Shared.DEFAULT_TIMER_SECONDS
+            totalSteps: TOTAL_STEPS,
+            selectedOptionIdx: null,
+            question: generateMathMcqQuestion(),
+            isCompleted: false
         };
 
         switchView('unlock');
@@ -150,31 +242,32 @@
 
     function startCoinUnlock() {
         const input = document.getElementById('code-input');
-        const code = input ? input.value.trim().toUpperCase() : '';
-        if (!code) {
+        const rawCode = input ? input.value.trim() : '';
+        if (!rawCode) {
             Shared.showToast('Please enter an access code first', 'error');
             return;
         }
-        const linkObj = findLinkByCode(code);
+        const linkObj = findLinkByCode(rawCode);
         if (!linkObj) {
-            Shared.showToast('Invalid code! Try MOVIE01 or check Admin', 'error');
+            Shared.showToast('Invalid code! Check your code or Admin panel', 'error');
             return;
         }
-        if (appState.coins < 1) {
+        if (userProgress.coins < 1) {
             Shared.showToast('Not enough coins! Earn 500 Stars for 10 Coins', 'error');
             return;
         }
 
-        appState.coins -= 1;
-        recordCodeOpenMilestone();
+        userProgress.coins -= 1;
+        recordCodeOpenMilestone(linkObj.id);
 
-        const activeAds = Shared.getActiveSponsorAds(appState);
+        isSubmittingStep = false;
         activeUnlockSession = {
             linkObj,
-            ads: activeAds,
-            currentStep: activeAds.length,
-            totalSteps: activeAds.length,
-            secondsLeft: 0
+            currentStep: TOTAL_STEPS,
+            totalSteps: TOTAL_STEPS,
+            selectedOptionIdx: null,
+            question: null,
+            isCompleted: false
         };
 
         switchView('unlock');
@@ -182,160 +275,133 @@
         Shared.showToast('Unlocked Ad-Free using 1 Coin!', 'success');
     }
 
-    function renderSponsorLinksButtons(linksListEl, adLinks) {
-        if (!linksListEl) return;
-        linksListEl.innerHTML = '';
+    function renderMcqOptions() {
+        if (!activeUnlockSession || !activeUnlockSession.question) return;
+        const grid = document.getElementById('mcq-options-grid');
+        if (!grid) return;
 
-        if (adLinks.length === 0) {
-            linksListEl.classList.add('hidden');
-            return;
-        }
-
-        linksListEl.classList.remove('hidden');
-        adLinks.forEach((url, idx) => {
+        grid.innerHTML = '';
+        const letters = ['A', 'B', 'C', 'D'];
+        activeUnlockSession.question.options.forEach((opt, idx) => {
+            const isSelected = activeUnlockSession.selectedOptionIdx === idx;
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.setAttribute('data-open-sponsor-url', url);
-            btn.className = 'glass-btn glass-btn-tint-blue w-full py-1.5 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1.5';
-            const label = adLinks.length === 1
-                ? 'Visit Sponsor Link'
-                : `Visit Sponsor Link #${idx + 1}`;
+            btn.setAttribute('data-mcq-idx', String(idx));
+            btn.className = isSelected
+                ? 'mcq-option-btn is-selected glass-btn glass-btn-green bg-green-600 text-white rounded-lg py-2 px-2.5 text-xs font-extrabold flex items-center justify-between gap-1.5'
+                : 'mcq-option-btn glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 border border-green-300 rounded-lg py-2 px-2.5 text-xs font-extrabold flex items-center justify-between gap-1.5';
             btn.innerHTML = `
-                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                <span>${label}</span>
+                <span class="px-1.5 py-0.5 rounded bg-black/10 text-[10px] font-black">${letters[idx]}</span>
+                <span class="truncate font-mono">${Shared.escapeHtml(opt.label)}</span>
             `;
-            linksListEl.appendChild(btn);
+            grid.appendChild(btn);
         });
     }
 
     function renderUnlockStep() {
-        if (!activeUnlockSession || activeUnlockSession.totalSteps === 0) return;
-
-        const { linkObj, ads, currentStep, totalSteps } = activeUnlockSession;
-        const ad = ads[currentStep - 1] || {
-            title: `Sponsor Offer #${currentStep}`,
-            links: ['', '', ''],
-            timerSeconds: Shared.DEFAULT_TIMER_SECONDS
-        };
-
-        const adLinks = Shared.getAdActiveLinks(ad);
-        const stepSeconds = Math.max(1, parseInt(ad.timerSeconds, 10) || Shared.DEFAULT_TIMER_SECONDS);
+        if (!activeUnlockSession) return;
+        const { linkObj, currentStep, totalSteps, question } = activeUnlockSession;
 
         const stepCard = document.getElementById('unlock-step-card');
         if (stepCard) stepCard.classList.remove('hidden');
 
         document.getElementById('unlock-code-badge').textContent = linkObj.code;
         document.getElementById('unlock-step-counter').textContent = `Step ${currentStep} / ${totalSteps}`;
-        document.getElementById('unlock-step-title').textContent = `Sponsor Ad Step ${currentStep}`;
-        document.getElementById('ad-step-tag').textContent = `Ad #${currentStep} • ${stepSeconds}s`;
-        document.getElementById('sponsor-ad-title').textContent = (ad.title || '').trim() || `Sponsor Offer #${currentStep}`;
-
-        const descEl = document.getElementById('sponsor-ad-desc');
-        if (descEl) {
-            if (adLinks.length === 1) {
-                descEl.textContent = adLinks[0];
-            } else if (adLinks.length > 1) {
-                descEl.textContent = `${adLinks.length} sponsor links share this ${stepSeconds}s timer.`;
-            } else {
-                descEl.textContent = 'Wait for the timer to proceed.';
-            }
-        }
-
-        renderSponsorLinksButtons(document.getElementById('sponsor-links-list'), adLinks);
-
+        document.getElementById('unlock-step-title').textContent = `Step ${currentStep} • Maths Verification`;
+        document.getElementById('unlock-step-pill').textContent = `${question.expr.length}-Char MCQ`;
         document.getElementById('unlock-step-progress').style.width = `${(currentStep / totalSteps) * 100}%`;
+        document.getElementById('math-question-expr').textContent = `${question.expr} = ?`;
 
-        const nextBtn = document.getElementById('next-step-btn');
-        const timerBadge = document.getElementById('unlock-timer-badge');
-
-        if (unlockTimerInterval) clearInterval(unlockTimerInterval);
-        activeUnlockSession.secondsLeft = stepSeconds;
-
-        nextBtn.disabled = true;
-        nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
-        nextBtn.textContent = `Please wait ${activeUnlockSession.secondsLeft}s...`;
-        timerBadge.textContent = `${activeUnlockSession.secondsLeft}s`;
-
-        unlockTimerInterval = setInterval(() => {
-            if (!activeUnlockSession) {
-                clearInterval(unlockTimerInterval);
-                return;
-            }
-            activeUnlockSession.secondsLeft -= 1;
-            if (activeUnlockSession.secondsLeft > 0) {
-                nextBtn.textContent = `Please wait ${activeUnlockSession.secondsLeft}s...`;
-                timerBadge.textContent = `${activeUnlockSession.secondsLeft}s`;
-            } else {
-                clearInterval(unlockTimerInterval);
-                timerBadge.textContent = 'Ready';
-                nextBtn.disabled = false;
-                nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                nextBtn.textContent = currentStep < totalSteps
-                    ? `Continue to Step ${currentStep + 1}`
-                    : 'Get Unlocked Link';
-            }
-        }, 1000);
+        renderMcqOptions();
     }
 
-    function handleNextUnlockStep() {
-        if (!activeUnlockSession) return;
+    function handleSelectMcqOption(idx) {
+        if (!activeUnlockSession || !activeUnlockSession.question) return;
+        const opt = activeUnlockSession.question.options[idx];
+        if (!opt) return;
 
-        if (activeUnlockSession.currentStep < activeUnlockSession.totalSteps) {
-            activeUnlockSession.currentStep += 1;
-            renderUnlockStep();
-        } else {
-            recordCodeOpenMilestone();
-            completeUnlockFlow();
+        activeUnlockSession.selectedOptionIdx = idx;
+        renderMcqOptions();
+
+        // All 4 MCQ options open a random uplcm.com ad link when clicked
+        Shared.openExternalUrl(opt.adUrl || Shared.getRandomAdLink());
+    }
+
+    function handleSubmitUnlockStep() {
+        if (!activeUnlockSession || activeUnlockSession.isCompleted || !activeUnlockSession.question || isSubmittingStep) {
+            return;
         }
+        const idx = activeUnlockSession.selectedOptionIdx;
+
+        if (idx === null || idx === undefined) {
+            Shared.showToast('Please select an MCQ option first!', 'error');
+            return;
+        }
+
+        const chosen = activeUnlockSession.question.options[idx];
+        const isCorrectAnswer = Boolean(chosen && chosen.isCorrect);
+
+        const submitBtn = document.getElementById('next-step-btn');
+        isSubmittingStep = true;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            submitBtn.textContent = 'Loading Ad...';
+        }
+
+        // Submit opens zero uplcm.com links and runs Monetag Rewarded Interstitial Ad (show_12450494)
+        Shared.triggerRewardedAd(() => {
+            if (!activeUnlockSession || activeUnlockSession.isCompleted) return;
+            if (!isCorrectAnswer) {
+                Shared.showToast('Wrong answer! Select the nearest correct option.', 'error');
+                return;
+            }
+            if (activeUnlockSession.currentStep < activeUnlockSession.totalSteps) {
+                activeUnlockSession.currentStep += 1;
+                activeUnlockSession.selectedOptionIdx = null;
+                activeUnlockSession.question = generateMathMcqQuestion();
+                renderUnlockStep();
+                Shared.showToast(`Step ${activeUnlockSession.currentStep} unlocked!`, 'success');
+            } else {
+                recordCodeOpenMilestone(activeUnlockSession.linkObj.id);
+                completeUnlockFlow();
+                Shared.showToast('All 5 steps completed! Link unlocked!', 'success');
+            }
+        }).finally(() => {
+            isSubmittingStep = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane text-[10px]"></i> Submit';
+            }
+        });
     }
 
     function completeUnlockFlow() {
         if (!activeUnlockSession) return;
-        if (unlockTimerInterval) clearInterval(unlockTimerInterval);
+        activeUnlockSession.isCompleted = true;
 
-        const total = activeUnlockSession.totalSteps;
         document.getElementById('unlock-code-badge').textContent = activeUnlockSession.linkObj.code;
-        document.getElementById('unlock-step-counter').textContent = total > 0
-            ? `Step ${total} / ${total}`
-            : 'Unlocked';
+        document.getElementById('unlock-step-counter').textContent = `Step ${TOTAL_STEPS} / ${TOTAL_STEPS}`;
         document.getElementById('unlock-step-progress').style.width = '100%';
-        document.getElementById('unlock-timer-badge').textContent = 'Done';
 
         const stepCard = document.getElementById('unlock-step-card');
-        if (total === 0 && stepCard) {
-            stepCard.classList.add('hidden');
-        } else if (stepCard) {
-            stepCard.classList.remove('hidden');
-        }
+        if (stepCard) stepCard.classList.add('hidden');
 
-        const nextBtn = document.getElementById('next-step-btn');
-        nextBtn.disabled = true;
-        nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
-        nextBtn.textContent = 'Unlocked Successfully';
+        const urlDisplay = document.getElementById('unlocked-url-display');
+        if (urlDisplay) urlDisplay.textContent = activeUnlockSession.linkObj.url || '';
 
         const successCard = document.getElementById('unlock-success-card');
-        document.getElementById('unlocked-url-display').textContent = activeUnlockSession.linkObj.url;
-        successCard.classList.remove('hidden');
+        if (successCard) successCard.classList.remove('hidden');
     }
 
     function cancelUnlockSession() {
-        if (unlockTimerInterval) clearInterval(unlockTimerInterval);
         activeUnlockSession = null;
         switchView('home');
     }
 
-    async function copyUnlockedUrl() {
-        if (!activeUnlockSession) return;
-        const copied = await Shared.copyTextToClipboard(activeUnlockSession.linkObj.url);
-        if (copied) {
-            Shared.showToast('Link copied to clipboard!', 'success');
-        } else {
-            Shared.showToast('Unable to copy link', 'error');
-        }
-    }
-
     function openUnlockedUrl() {
-        if (!activeUnlockSession) return;
+        if (!activeUnlockSession || !activeUnlockSession.linkObj) return;
         if (!Shared.openExternalUrl(activeUnlockSession.linkObj.url)) {
             Shared.showToast('Invalid destination URL', 'error');
         }
@@ -349,35 +415,41 @@
         container.innerHTML = '';
         paginationEl.innerHTML = '';
 
-        if (appState.tasks.length === 0) {
+        if (adminData.tasks.length === 0) {
             container.innerHTML = `
                 <div class="glass-card rounded-xl p-3 text-center text-xs font-bold text-slate-500">
-                    No Star Tasks added yet. Check back soon!
+                    No Star Tasks available right now. Check back soon!
                 </div>
             `;
             return;
         }
 
-        const totalPages = Math.max(1, Math.ceil(appState.tasks.length / Shared.ITEMS_PER_PAGE));
+        const totalPages = Math.max(1, Math.ceil(adminData.tasks.length / Shared.ITEMS_PER_PAGE));
         if (userTasksPage > totalPages) userTasksPage = totalPages;
         const startIdx = (userTasksPage - 1) * Shared.ITEMS_PER_PAGE;
-        const pageItems = appState.tasks.slice(startIdx, startIdx + Shared.ITEMS_PER_PAGE);
+        const pageItems = adminData.tasks.slice(startIdx, startIdx + Shared.ITEMS_PER_PAGE);
+
+        const watchedSet = new Set(userProgress.adWatchedTaskIds || []);
+        const completedSet = new Set(userProgress.completedTaskIds || []);
 
         pageItems.forEach(task => {
             const card = document.createElement('div');
             card.className = 'glass-card rounded-xl p-2.5 space-y-1.5';
 
+            const isCompleted = completedSet.has(task.id);
+            const isAdWatched = watchedSet.has(task.id);
+
             let actionHTML = '';
-            if (task.completed) {
+            if (isCompleted) {
                 actionHTML = `
                     <div class="w-full py-1.5 rounded-lg bg-emerald-500/15 text-emerald-700 text-[11px] font-extrabold text-center">
                         <i class="fa-solid fa-circle-check mr-1"></i> Completed (+50 ★)
                     </div>
                 `;
-            } else if (!task.adWatched) {
+            } else if (!isAdWatched) {
                 actionHTML = `
-                    <button type="button" data-task-action="watch-ad" data-task-id="${Shared.escapeHtml(task.id)}" class="glass-btn glass-btn-dark w-full py-1.5 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-play text-sky-300 text-[10px]"></i>
+                    <button type="button" data-task-action="watch-ad" data-task-id="${Shared.escapeHtml(task.id)}" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white w-full py-1.5 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-play text-emerald-100 text-[10px]"></i>
                         Watch Ad to Unlock Task
                     </button>
                 `;
@@ -385,12 +457,12 @@
                 const safeId = Shared.escapeHtml(task.id);
                 actionHTML = `
                     <div class="flex gap-1.5">
-                        <button type="button" data-task-action="open" data-task-id="${safeId}" class="glass-btn glass-btn-frost px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold flex items-center gap-1">
+                        <button type="button" data-task-action="open" data-task-id="${safeId}" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold flex items-center gap-1">
                             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                             Open
                         </button>
-                        <input type="text" data-task-input="${safeId}" placeholder="Enter Code" class="glass-input flex-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold uppercase text-slate-900 outline-none" />
-                        <button type="button" data-task-action="verify" data-task-id="${safeId}" class="glass-btn glass-btn-emerald px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold">
+                        <input type="text" data-task-input="${safeId}" placeholder="Enter Code" class="glass-input flex-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                        <button type="button" data-task-action="verify" data-task-id="${safeId}" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold">
                             Verify
                         </button>
                     </div>
@@ -400,62 +472,73 @@
             card.innerHTML = `
                 <div class="flex items-center justify-between gap-2">
                     <h4 class="text-xs font-extrabold text-slate-900 truncate">${Shared.escapeHtml(task.title)}</h4>
-                    <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 text-[10px] font-extrabold shrink-0">+50 ★</span>
+                    <span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-700 text-[10px] font-extrabold shrink-0">+50 ★</span>
                 </div>
                 ${actionHTML}
             `;
             container.appendChild(card);
         });
 
-        Shared.renderPaginationControls(paginationEl, appState.tasks.length, userTasksPage, (newPage) => {
+        Shared.renderPaginationControls(paginationEl, adminData.tasks.length, userTasksPage, (newPage) => {
             userTasksPage = newPage;
             renderUserTasks();
         });
     }
 
     function unlockTaskWithAd(taskId) {
-        const task = appState.tasks.find(t => t.id === taskId);
+        if (activeAdTaskIds.has(taskId)) return;
+        const task = adminData.tasks.find(t => t.id === taskId);
         if (!task) return;
-        task.adWatched = true;
-        appState = Shared.saveAppState(appState);
-        renderUserTasks();
-        Shared.showToast('Ad watched! Now click Open & verify code', 'success');
+
+        activeAdTaskIds.add(taskId);
+        Shared.triggerRewardedAd(() => {
+            if (!userProgress.adWatchedTaskIds.includes(taskId)) {
+                userProgress.adWatchedTaskIds.push(taskId);
+            }
+            userProgress = Shared.saveUserProgress(userProgress);
+            renderUserTasks();
+            Shared.showToast('Ad watched! Now click Open & verify code', 'success');
+        }).finally(() => {
+            activeAdTaskIds.delete(taskId);
+        });
     }
 
     function openTaskUrl(taskId) {
-        const task = appState.tasks.find(t => t.id === taskId);
+        const task = adminData.tasks.find(t => t.id === taskId);
         if (!task) return;
         Shared.openExternalUrl(task.url);
-        Shared.showToast(`Task code: ${task.code}`, 'info');
     }
 
     function verifyTaskCode(taskId, inputEl) {
-        const task = appState.tasks.find(t => t.id === taskId);
-        if (!task || task.completed) return;
+        const task = adminData.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        if ((userProgress.completedTaskIds || []).includes(taskId)) return;
 
-        const entered = inputEl ? inputEl.value.trim().toUpperCase() : '';
+        const entered = inputEl ? inputEl.value.trim().toLowerCase() : '';
         if (!entered) {
             Shared.showToast('Please enter the verification code', 'error');
             return;
         }
-        if (entered !== (task.code || '').toUpperCase()) {
+        if (entered !== (task.code || '').trim().toLowerCase()) {
             Shared.showToast('Incorrect code! Open the task link to get code', 'error');
             return;
         }
 
-        task.completed = true;
-        appState.stars += 50;
+        if (!userProgress.completedTaskIds.includes(taskId)) {
+            userProgress.completedTaskIds.push(taskId);
+        }
+        userProgress.stars += 50;
 
-        if (appState.stars >= 500) {
-            const convertedSets = Math.floor(appState.stars / 500);
-            appState.stars = appState.stars % 500;
-            appState.coins += convertedSets * 10;
+        if (userProgress.stars >= 500) {
+            const convertedSets = Math.floor(userProgress.stars / 500);
+            userProgress.stars = userProgress.stars % 500;
+            userProgress.coins += convertedSets * 10;
             Shared.showToast(`500 Stars Converted! +${convertedSets * 10} Coins Earned!`, 'success');
         } else {
             Shared.showToast('+50 Stars Earned!', 'success');
         }
 
-        appState = Shared.saveAppState(appState);
+        userProgress = Shared.saveUserProgress(userProgress);
         updateBalancesUI();
         renderUserTasks();
     }
@@ -469,9 +552,8 @@
         const openCoinTasksBtn = document.getElementById('btn-open-coin-tasks');
         const tasksBackBtn = document.getElementById('btn-tasks-back');
         const cancelUnlockBtn = document.getElementById('btn-cancel-unlock');
-        const sponsorLinksList = document.getElementById('sponsor-links-list');
+        const mcqGrid = document.getElementById('mcq-options-grid');
         const nextStepBtn = document.getElementById('next-step-btn');
-        const copyUnlockedBtn = document.getElementById('btn-copy-unlocked');
         const openUnlockedBtn = document.getElementById('btn-open-unlocked');
         const tasksList = document.getElementById('user-tasks-list');
 
@@ -502,19 +584,16 @@
         if (tasksBackBtn) tasksBackBtn.addEventListener('click', () => switchView('home'));
         if (cancelUnlockBtn) cancelUnlockBtn.addEventListener('click', cancelUnlockSession);
 
-        if (sponsorLinksList) {
-            sponsorLinksList.addEventListener('click', (event) => {
-                const btn = event.target.closest('[data-open-sponsor-url]');
+        if (mcqGrid) {
+            mcqGrid.addEventListener('click', (event) => {
+                const btn = event.target.closest('[data-mcq-idx]');
                 if (!btn) return;
-                const url = btn.getAttribute('data-open-sponsor-url');
-                if (!Shared.openExternalUrl(url)) {
-                    Shared.showToast('Sponsor ad viewed!', 'info');
-                }
+                const idx = Number(btn.getAttribute('data-mcq-idx'));
+                if (!Number.isNaN(idx)) handleSelectMcqOption(idx);
             });
         }
 
-        if (nextStepBtn) nextStepBtn.addEventListener('click', handleNextUnlockStep);
-        if (copyUnlockedBtn) copyUnlockedBtn.addEventListener('click', copyUnlockedUrl);
+        if (nextStepBtn) nextStepBtn.addEventListener('click', handleSubmitUnlockStep);
         if (openUnlockedBtn) openUnlockedBtn.addEventListener('click', openUnlockedUrl);
 
         if (tasksList) {
@@ -551,11 +630,14 @@
 
     global.addEventListener('storage', (event) => {
         if (event.key === Shared.STORAGE_KEY) {
-            appState = Shared.loadAppState();
+            adminData = Shared.loadAdminDataLocal();
+            renderStarBannerUI();
+            if (currentView === 'coin-tasks') renderUserTasks();
+        }
+        if (event.key === Shared.USER_PROGRESS_KEY) {
+            userProgress = Shared.loadUserProgress();
             updateBalancesUI();
-            if (currentView === 'coin-tasks') {
-                renderUserTasks();
-            }
+            if (currentView === 'coin-tasks') renderUserTasks();
         }
     });
 
@@ -563,5 +645,20 @@
         bindEvents();
         updateBalancesUI();
         switchView('home');
+
+        Shared.syncUserProgressFromFirebase((syncedProgress) => {
+            userProgress = syncedProgress;
+            updateBalancesUI();
+            if (currentView === 'coin-tasks') renderUserTasks();
+        });
+
+        Shared.subscribeAdminData((nextData) => {
+            const tasksChanged = JSON.stringify(adminData.tasks) !== JSON.stringify(nextData.tasks);
+            adminData = nextData;
+            renderStarBannerUI();
+            if (currentView === 'coin-tasks' && tasksChanged) {
+                renderUserTasks();
+            }
+        });
     });
 })(window);

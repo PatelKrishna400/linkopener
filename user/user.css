@@ -1,4 +1,4 @@
-/* User Panel Specific Styles (LinkOpener 3D Blue Edition) */
+/* User Panel Specific Styles (Unified Warm Orange Glassmorphism) */
 
 .user-tasks-banner {
     transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -12,12 +12,10 @@
     transform: scale(0.985);
 }
 
-#next-step-btn:disabled {
-    pointer-events: none;
+.mcq-option-btn {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
-.admin-entry-ring {
-    box-shadow:
-        0 0 0 2px rgba(255, 255, 255, 0.85),
-        0 6px 12px -2px rgba(37, 99, 235, 0.3);
+.mcq-option-btn.is-selected {
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.78), 0 6px 14px -4px rgba(22, 163, 74, 0.35);
 }

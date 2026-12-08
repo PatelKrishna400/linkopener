@@ -5,12 +5,13 @@
     if (!Shared) return;
 
     Shared.initTelegramWebApp();
+    Shared.initFirebase();
 
-    const ADMIN_ID = '400@kp';
-    const ADMIN_PASS = '0911';
-
-    let appState = Shared.loadAppState();
+    let adminData = Shared.loadAdminDataLocal();
+    let userProgress = Shared.loadUserProgress();
     let isLoggedIn = Shared.isAdminSessionActive();
+    let failedAttempts = 0;
+    let lockedUntil = 0;
     let adminTasksPage = 1;
     let adminLinksPage = 1;
     let activeTab = 'tasks';
@@ -19,23 +20,6 @@
 
     function goToUserPanel() {
         global.location.href = '../user/index.html';
-    }
-
-    function updateAdsCounters() {
-        const totalAds = appState.sponsorAds.length;
-        const activeAds = Shared.getActiveSponsorAds(appState).length;
-
-        const adsCountBadge = document.getElementById('admin-ads-count');
-        const navAdsCount = document.getElementById('nav-ads-count');
-        const linksStepsBadge = document.getElementById('admin-links-steps-badge');
-
-        if (adsCountBadge) adsCountBadge.textContent = `${totalAds} Ad${totalAds === 1 ? '' : 's'}`;
-        if (navAdsCount) navAdsCount.textContent = totalAds;
-        if (linksStepsBadge) {
-            linksStepsBadge.textContent = activeAds === 0
-                ? 'Instant Unlock'
-                : `${activeAds} Ad Step${activeAds === 1 ? '' : 's'}`;
-        }
     }
 
     function renderAdminAuthView() {
@@ -49,7 +33,6 @@
             loginBox.classList.add('hidden');
             workspace.classList.remove('hidden');
             bottomNav.classList.remove('hidden');
-            updateAdsCounters();
             switchAdminTab(activeTab);
         } else {
             loginBox.classList.remove('hidden');
@@ -59,19 +42,42 @@
     }
 
     function handleAdminLogin() {
+        const now = Date.now();
+        if (now < lockedUntil) {
+            const secsLeft = Math.ceil((lockedUntil - now) / 1000);
+            Shared.showToast(`Too many attempts. Wait ${secsLeft}s`, 'error');
+            return;
+        }
+
         const userInput = document.getElementById('admin-user-input');
         const passInput = document.getElementById('admin-pass-input');
-        const user = userInput ? userInput.value.trim() : '';
-        const pass = passInput ? passInput.value.trim() : '';
 
-        if (user === ADMIN_ID && pass === ADMIN_PASS) {
+        const userId = userInput ? userInput.value.trim() : '';
+        const passcode = passInput ? passInput.value.trim() : '';
+
+        if (!userId || !passcode) {
+            Shared.showToast('Enter Admin ID and Passcode', 'error');
+            return;
+        }
+
+        if (Shared.verifyAdminCredentials(userId, passcode)) {
+            failedAttempts = 0;
+            lockedUntil = 0;
             isLoggedIn = true;
             Shared.setAdminSessionActive(true);
+            if (passInput) passInput.value = '';
             activeTab = 'tasks';
             renderAdminAuthView();
             Shared.showToast('Welcome Admin!', 'success');
         } else {
-            Shared.showToast('Invalid Admin ID or Passcode', 'error');
+            failedAttempts += 1;
+            if (failedAttempts >= 5) {
+                lockedUntil = Date.now() + 30000;
+                failedAttempts = 0;
+                Shared.showToast('Locked for 30s after repeated failures', 'error');
+            } else {
+                Shared.showToast('Invalid Admin ID or Passcode', 'error');
+            }
         }
     }
 
@@ -93,13 +99,13 @@
     function switchAdminTab(tabName) {
         activeTab = tabName;
 
-        ['tasks', 'links', 'ads'].forEach(tab => {
+        ['tasks', 'links'].forEach(tab => {
             const tabEl = document.getElementById(`admin-tab-${tab}`);
             const navEl = document.getElementById(`nav-admin-${tab}`);
             if (tabEl) tabEl.classList.add('hidden');
             if (navEl) {
-                navEl.classList.remove('glass-btn-blue');
-                navEl.classList.add('glass-btn-frost');
+                navEl.classList.remove('glass-btn-green');
+                navEl.classList.add('glass-btn-tint-green');
             }
         });
 
@@ -107,21 +113,22 @@
         const activeNavEl = document.getElementById(`nav-admin-${tabName}`);
         if (activeTabEl) activeTabEl.classList.remove('hidden');
         if (activeNavEl) {
-            activeNavEl.classList.remove('glass-btn-frost');
-            activeNavEl.classList.add('glass-btn-blue');
+            activeNavEl.classList.remove('glass-btn-tint-green');
+            activeNavEl.classList.add('glass-btn-green');
         }
 
         if (tabName === 'tasks') {
             renderStarBannerForm();
             renderAdminTasks();
         }
-        if (tabName === 'links') renderAdminLinks();
-        if (tabName === 'ads') renderAdminAdsForm();
+        if (tabName === 'links') {
+            renderAdminLinks();
+        }
     }
 
-    // Star Earning Task Banner Editor
+    // Star Earning Task Banner Editor (Firebase + Local Cache)
     function renderStarBannerForm() {
-        const banner = appState.starBanner || Shared.DEFAULT_STAR_BANNER;
+        const banner = adminData.starBanner || Shared.DEFAULT_STAR_BANNER;
         const badgeEl = document.getElementById('banner-badge-input');
         const titleEl = document.getElementById('banner-title-input');
         const subEl = document.getElementById('banner-subtitle-input');
@@ -135,14 +142,14 @@
         if (giftSubEl) giftSubEl.value = banner.giftSubtitle || '';
     }
 
-    function saveStarBannerSettings() {
+    async function saveStarBannerSettings() {
         const badgeEl = document.getElementById('banner-badge-input');
         const titleEl = document.getElementById('banner-title-input');
         const subEl = document.getElementById('banner-subtitle-input');
         const giftTitleEl = document.getElementById('banner-gift-title-input');
         const giftSubEl = document.getElementById('banner-gift-subtitle-input');
 
-        appState.starBanner = Shared.normalizeStarBanner({
+        const nextBanner = Shared.normalizeStarBanner({
             badge: badgeEl ? badgeEl.value : '',
             title: titleEl ? titleEl.value : '',
             subtitle: subEl ? subEl.value : '',
@@ -150,21 +157,34 @@
             giftSubtitle: giftSubEl ? giftSubEl.value : ''
         });
 
-        appState = Shared.saveAppState(appState);
+        adminData.starBanner = nextBanner;
+        adminData = Shared.saveAdminDataLocal(adminData);
         renderStarBannerForm();
-        Shared.showToast('Star Task Banner updated!', 'success');
+
+        try {
+            await Shared.saveStarBannerToFirebase(nextBanner);
+            Shared.showToast('Star Task Banner saved to Firebase!', 'success');
+        } catch (err) {
+            Shared.showToast('Saved locally (Firebase write denied or offline)', 'error');
+        }
     }
 
-    function resetStarBannerSettings() {
-        appState.starBanner = { ...Shared.DEFAULT_STAR_BANNER };
-        appState = Shared.saveAppState(appState);
+    async function resetStarBannerSettings() {
+        adminData.starBanner = { ...Shared.DEFAULT_STAR_BANNER };
+        adminData = Shared.saveAdminDataLocal(adminData);
         renderStarBannerForm();
-        Shared.showToast('Banner reset to default', 'info');
+
+        try {
+            await Shared.saveStarBannerToFirebase(adminData.starBanner);
+            Shared.showToast('Banner reset to default', 'info');
+        } catch (err) {
+            Shared.showToast('Reset locally (Firebase error)', 'error');
+        }
     }
 
-    // Star Tasks CRUD + Edit
+    // Star Tasks CRUD + Edit (Firebase + Local Cache)
     function generateRandomTaskCode() {
-        const code = 'STAR' + Math.floor(100 + Math.random() * 900);
+        const code = 'star-' + Math.floor(100 + Math.random() * 900);
         const input = document.getElementById('new-task-code');
         if (input) input.value = code;
     }
@@ -187,7 +207,7 @@
     }
 
     function startEditAdminTask(taskId) {
-        const task = appState.tasks.find(t => t.id === taskId);
+        const task = adminData.tasks.find(t => t.id === taskId);
         if (!task) return;
 
         editingTaskId = task.id;
@@ -209,57 +229,75 @@
         renderAdminTasks();
     }
 
-    function addOrUpdateAdminTask() {
+    async function addOrUpdateAdminTask() {
         const titleEl = document.getElementById('new-task-title');
         const urlEl = document.getElementById('new-task-url');
         const codeEl = document.getElementById('new-task-code');
 
         const title = titleEl ? titleEl.value.trim() : '';
         const url = urlEl ? urlEl.value.trim() : '';
-        const code = codeEl ? codeEl.value.trim().toUpperCase() : '';
+        const code = codeEl ? codeEl.value.trim() : '';
 
         if (!title || !url || !code) {
             Shared.showToast('Fill Task Title, URL, and Code', 'error');
             return;
         }
-
-        if (editingTaskId) {
-            const target = appState.tasks.find(t => t.id === editingTaskId);
-            if (target) {
-                target.title = title;
-                target.url = url;
-                target.code = code;
-            }
-            appState = Shared.saveAppState(appState);
-            resetTaskEditForm();
-            renderAdminTasks();
-            Shared.showToast('Star Task updated!', 'success');
+        if (!Shared.isHttpUrl(url)) {
+            Shared.showToast('Task URL must start with http:// or https://', 'error');
             return;
         }
 
-        appState.tasks.unshift({
-            id: 'tsk_' + Date.now(),
-            title,
-            url,
-            code,
-            adWatched: false,
-            completed: false
-        });
+        let targetTask;
+        const wasEdit = Boolean(editingTaskId);
 
+        if (wasEdit) {
+            targetTask = adminData.tasks.find(t => t.id === editingTaskId);
+            if (targetTask) {
+                targetTask.title = title;
+                targetTask.url = url;
+                targetTask.code = code;
+                targetTask.updatedAt = Date.now();
+            }
+        }
+
+        if (!targetTask) {
+            targetTask = {
+                id: 'tsk_' + Date.now(),
+                title,
+                url,
+                code,
+                createdAt: Date.now(),
+                updatedAt: Date.now()
+            };
+            adminData.tasks.unshift(targetTask);
+        }
+
+        adminData = Shared.saveAdminDataLocal(adminData);
         resetTaskEditForm();
-        appState = Shared.saveAppState(appState);
         renderAdminTasks();
-        Shared.showToast('Star Task added!', 'success');
+
+        try {
+            await Shared.saveTaskToFirebase(targetTask);
+            Shared.showToast(wasEdit ? 'Star Task updated!' : 'Star Task added!', 'success');
+        } catch (err) {
+            Shared.showToast('Saved locally (Firebase write error)', 'error');
+        }
     }
 
-    function deleteAdminTask(taskId) {
+    async function deleteAdminTask(taskId) {
         if (editingTaskId === taskId) {
             resetTaskEditForm();
         }
-        appState.tasks = appState.tasks.filter(t => t.id !== taskId);
-        appState = Shared.saveAppState(appState);
+        adminData.tasks = adminData.tasks.filter(t => t.id !== taskId);
+        adminData = Shared.saveAdminDataLocal(adminData);
         renderAdminTasks();
-        Shared.showToast('Task removed', 'info');
+
+        try {
+            await Shared.deleteTaskFromFirebase(taskId);
+            Shared.showToast('Task removed', 'info');
+        } catch (err) {
+            Shared.showToast('Removed locally (Firebase delete error)', 'error');
+        }
     }
 
     function renderAdminTasks() {
@@ -268,35 +306,35 @@
         const paginationEl = document.getElementById('admin-tasks-pagination');
         if (!listEl || !countEl || !paginationEl) return;
 
-        countEl.textContent = appState.tasks.length;
+        countEl.textContent = adminData.tasks.length;
         listEl.innerHTML = '';
 
-        if (appState.tasks.length === 0) {
+        if (adminData.tasks.length === 0) {
             listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No tasks yet. Add your first task above.</div>';
             paginationEl.innerHTML = '';
             return;
         }
 
-        const totalPages = Math.max(1, Math.ceil(appState.tasks.length / Shared.ITEMS_PER_PAGE));
+        const totalPages = Math.max(1, Math.ceil(adminData.tasks.length / Shared.ITEMS_PER_PAGE));
         if (adminTasksPage > totalPages) adminTasksPage = totalPages;
         const startIdx = (adminTasksPage - 1) * Shared.ITEMS_PER_PAGE;
-        const slice = appState.tasks.slice(startIdx, startIdx + Shared.ITEMS_PER_PAGE);
+        const slice = adminData.tasks.slice(startIdx, startIdx + Shared.ITEMS_PER_PAGE);
 
         slice.forEach(task => {
             const row = document.createElement('div');
             const isEditing = editingTaskId === task.id;
-            row.className = `glass-input rounded-lg p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
+            row.className = `glass-subcard rounded-xl p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
             const safeId = Shared.escapeHtml(task.id);
             row.innerHTML = `
                 <div class="min-w-0 flex-1 leading-tight">
                     <div class="text-xs font-extrabold text-slate-900 truncate">${Shared.escapeHtml(task.title)}</div>
-                    <div class="text-[10px] font-bold text-blue-600">Code: ${Shared.escapeHtml(task.code)} • +50 ★</div>
+                    <div class="text-[10px] font-bold text-orange-600">Code: ${Shared.escapeHtml(task.code)} • +50 ★</div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" data-edit-task="${safeId}" title="Edit Task" class="glass-btn glass-btn-tint-blue w-7 h-7 rounded-md flex items-center justify-center">
+                    <button type="button" data-edit-task="${safeId}" title="Edit Task" class="glass-btn glass-btn-green bg-green-600 text-white w-7 h-7 rounded-lg flex items-center justify-center">
                         <i class="fa-solid fa-pen-to-square text-[10px]"></i>
                     </button>
-                    <button type="button" data-delete-task="${safeId}" title="Delete Task" class="glass-btn glass-btn-tint-indigo w-7 h-7 rounded-md flex items-center justify-center">
+                    <button type="button" data-delete-task="${safeId}" title="Delete Task" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 w-7 h-7 rounded-lg flex items-center justify-center">
                         <i class="fa-solid fa-trash text-[10px]"></i>
                     </button>
                 </div>
@@ -304,21 +342,32 @@
             listEl.appendChild(row);
         });
 
-        Shared.renderPaginationControls(paginationEl, appState.tasks.length, adminTasksPage, (newPage) => {
+        Shared.renderPaginationControls(paginationEl, adminData.tasks.length, adminTasksPage, (newPage) => {
             adminTasksPage = newPage;
             renderAdminTasks();
-        });
+        }, 'glass-btn-tint-green');
     }
 
-    // Protected Links CRUD + Edit
+    // Protected Links CRUD + Edit + Eye View Counter (Supports codes like trsd-36, 235353, 235ew4)
     function generateRandomLinkCode() {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        let code = '';
-        for (let i = 0; i < 6; i++) {
-            code += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
+        const patterns = [
+            () => {
+                const letters = 'abcdefghjkmnpqrstuvwxyz';
+                let prefix = '';
+                for (let i = 0; i < 4; i++) prefix += letters.charAt(Math.floor(Math.random() * letters.length));
+                return `${prefix}-${Math.floor(10 + Math.random() * 89)}`;
+            },
+            () => String(Math.floor(100000 + Math.random() * 899999)),
+            () => {
+                const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+                let code = '';
+                for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+                return code;
+            }
+        ];
+        const pick = patterns[Math.floor(Math.random() * patterns.length)];
         const input = document.getElementById('new-link-code');
-        if (input) input.value = code;
+        if (input) input.value = pick();
     }
 
     function resetLinkEditForm() {
@@ -337,7 +386,7 @@
     }
 
     function startEditAdminLink(linkId) {
-        const item = appState.links.find(l => l.id === linkId);
+        const item = adminData.links.find(l => l.id === linkId);
         if (!item) return;
 
         editingLinkId = item.id;
@@ -357,97 +406,129 @@
         renderAdminLinks();
     }
 
-    function addOrUpdateAdminLink() {
+    async function addOrUpdateAdminLink() {
         const urlEl = document.getElementById('new-link-url');
         const codeEl = document.getElementById('new-link-code');
 
         const url = urlEl ? urlEl.value.trim() : '';
-        const code = codeEl ? codeEl.value.trim().toUpperCase() : '';
+        const code = codeEl ? codeEl.value.trim() : '';
 
         if (!url || !code) {
             Shared.showToast('Enter both Link URL and Code', 'error');
             return;
         }
+        if (!Shared.isHttpUrl(url)) {
+            Shared.showToast('Destination URL must start with http:// or https://', 'error');
+            return;
+        }
 
-        const duplicate = appState.links.some(
-            l => (l.code || '').toUpperCase() === code && l.id !== editingLinkId
+        const cleanLower = code.toLowerCase();
+        const duplicate = adminData.links.some(
+            l => (l.code || '').trim().toLowerCase() === cleanLower && l.id !== editingLinkId
         );
         if (duplicate) {
             Shared.showToast('Code already exists! Generate another', 'error');
             return;
         }
 
-        if (editingLinkId) {
-            const target = appState.links.find(l => l.id === editingLinkId);
-            if (target) {
-                target.url = url;
-                target.code = code;
+        let targetLink;
+        const wasEdit = Boolean(editingLinkId);
+
+        if (wasEdit) {
+            targetLink = adminData.links.find(l => l.id === editingLinkId);
+            if (targetLink) {
+                targetLink.url = url;
+                targetLink.code = code;
+                targetLink.updatedAt = Date.now();
             }
-            appState = Shared.saveAppState(appState);
-            resetLinkEditForm();
-            renderAdminLinks();
-            Shared.showToast(`Link updated (${code})`, 'success');
-            return;
         }
 
-        appState.links.unshift({
-            id: 'lnk_' + Date.now(),
-            url,
-            code
-        });
+        if (!targetLink) {
+            targetLink = {
+                id: 'lnk_' + Date.now(),
+                url,
+                code,
+                openCount: 0,
+                createdAt: Date.now(),
+                updatedAt: Date.now()
+            };
+            adminData.links.unshift(targetLink);
+        }
 
+        adminData = Shared.saveAdminDataLocal(adminData);
         resetLinkEditForm();
-        appState = Shared.saveAppState(appState);
         renderAdminLinks();
-        Shared.showToast(`Link saved with code ${code}`, 'success');
+
+        try {
+            await Shared.saveLinkToFirebase(targetLink, wasEdit);
+            Shared.showToast(wasEdit ? `Link updated (${code})` : `Link saved (${code})`, 'success');
+        } catch (err) {
+            Shared.showToast('Saved locally (Firebase write error)', 'error');
+        }
     }
 
-    function deleteAdminLink(linkId) {
+    async function deleteAdminLink(linkId) {
         if (editingLinkId === linkId) {
             resetLinkEditForm();
         }
-        appState.links = appState.links.filter(l => l.id !== linkId);
-        appState = Shared.saveAppState(appState);
+        adminData.links = adminData.links.filter(l => l.id !== linkId);
+        adminData = Shared.saveAdminDataLocal(adminData);
         renderAdminLinks();
-        Shared.showToast('Link deleted', 'info');
+
+        try {
+            await Shared.deleteLinkFromFirebase(linkId);
+            Shared.showToast('Link deleted', 'info');
+        } catch (err) {
+            Shared.showToast('Deleted locally (Firebase delete error)', 'error');
+        }
     }
 
     function renderAdminLinks() {
         const listEl = document.getElementById('admin-links-list');
         const countEl = document.getElementById('admin-links-count');
+        const totalOpensEl = document.getElementById('admin-links-total-opens');
         const paginationEl = document.getElementById('admin-links-pagination');
         if (!listEl || !countEl || !paginationEl) return;
 
-        updateAdsCounters();
-        countEl.textContent = appState.links.length;
+        countEl.textContent = adminData.links.length;
+        if (totalOpensEl) {
+            const totalOpens = adminData.links.reduce((sum, item) => sum + (item.openCount || 0), 0);
+            totalOpensEl.textContent = totalOpens;
+        }
         listEl.innerHTML = '';
 
-        if (appState.links.length === 0) {
-            listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No links saved yet.</div>';
+        if (adminData.links.length === 0) {
+            listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No links saved yet. Add your first link above.</div>';
             paginationEl.innerHTML = '';
             return;
         }
 
-        const totalPages = Math.max(1, Math.ceil(appState.links.length / Shared.ITEMS_PER_PAGE));
+        const totalPages = Math.max(1, Math.ceil(adminData.links.length / Shared.ITEMS_PER_PAGE));
         if (adminLinksPage > totalPages) adminLinksPage = totalPages;
         const startIdx = (adminLinksPage - 1) * Shared.ITEMS_PER_PAGE;
-        const slice = appState.links.slice(startIdx, startIdx + Shared.ITEMS_PER_PAGE);
+        const slice = adminData.links.slice(startIdx, startIdx + Shared.ITEMS_PER_PAGE);
 
         slice.forEach(item => {
             const row = document.createElement('div');
             const isEditing = editingLinkId === item.id;
-            row.className = `glass-input rounded-lg p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
+            row.className = `glass-subcard rounded-xl p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
             const safeId = Shared.escapeHtml(item.id);
+            const opens = typeof item.openCount === 'number' ? item.openCount : 0;
             row.innerHTML = `
                 <div class="min-w-0 flex-1 leading-tight">
-                    <div class="text-xs font-extrabold text-blue-600 tracking-wider">${Shared.escapeHtml(item.code)}</div>
+                    <div class="text-xs font-extrabold text-orange-600 tracking-wide truncate">${Shared.escapeHtml(item.code)}</div>
                     <div class="text-[10px] font-medium text-slate-600 truncate">${Shared.escapeHtml(item.url)}</div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" data-edit-link="${safeId}" title="Edit Link" class="glass-btn glass-btn-tint-blue w-7 h-7 rounded-md flex items-center justify-center">
+                    <span title="Link Views" data-link-views="${safeId}" class="glass-pill-orange px-2 py-1 rounded-lg text-[10px] font-extrabold flex items-center gap-1">
+                        <i class="fa-solid fa-eye text-[9px]"></i>
+                        <span>${opens}</span>
+                        <span class="text-[9px] font-bold opacity-85">${opens === 1 ? 'view' : 'views'}</span>
+                    </span>
+                    <button type="button" data-edit-link="${safeId}" title="Edit Link" class="glass-btn glass-btn-green bg-green-600 text-white w-7 h-7 rounded-lg flex items-center justify-center">
                         <i class="fa-solid fa-pen-to-square text-[10px]"></i>
                     </button>
-                    <button type="button" data-delete-link="${safeId}" title="Delete Link" class="glass-btn glass-btn-tint-indigo w-7 h-7 rounded-md flex items-center justify-center">
+                    <button type="button" data-delete-link="${safeId}" title="Delete Link" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 w-7 h-7 rounded-lg flex items-center justify-center">
                         <i class="fa-solid fa-trash text-[10px]"></i>
                     </button>
                 </div>
@@ -455,167 +536,16 @@
             listEl.appendChild(row);
         });
 
-        Shared.renderPaginationControls(paginationEl, appState.links.length, adminLinksPage, (newPage) => {
+        Shared.renderPaginationControls(paginationEl, adminData.links.length, adminLinksPage, (newPage) => {
             adminLinksPage = newPage;
             renderAdminLinks();
-        });
-    }
-
-    // 5+ Sponsor Ads Manager (Title + 3 Optional Links + 1 Timer per Ad)
-    function syncAdInputsToState() {
-        const container = document.getElementById('admin-ads-form-list');
-        if (!container) return;
-
-        appState.sponsorAds = appState.sponsorAds.map((ad, idx) => {
-            const titleEl = container.querySelector(`[data-ad-field="title"][data-ad-idx="${idx}"]`);
-            const timerEl = container.querySelector(`[data-ad-field="timerSeconds"][data-ad-idx="${idx}"]`);
-            const link0El = container.querySelector(`[data-ad-field="link0"][data-ad-idx="${idx}"]`);
-            const link1El = container.querySelector(`[data-ad-field="link1"][data-ad-idx="${idx}"]`);
-            const link2El = container.querySelector(`[data-ad-field="link2"][data-ad-idx="${idx}"]`);
-
-            if (!titleEl && !timerEl && !link0El) return ad;
-
-            const existingLinks = Array.isArray(ad.links) ? ad.links : ['', '', ''];
-            const links = [
-                link0El ? link0El.value.trim() : (existingLinks[0] || ''),
-                link1El ? link1El.value.trim() : (existingLinks[1] || ''),
-                link2El ? link2El.value.trim() : (existingLinks[2] || '')
-            ];
-
-            const rawTimer = timerEl ? timerEl.value : ad.timerSeconds;
-            const parsedTimer = parseInt(rawTimer, 10);
-            const timerSeconds = !Number.isNaN(parsedTimer) && parsedTimer >= 1
-                ? Math.min(parsedTimer, 300)
-                : Shared.DEFAULT_TIMER_SECONDS;
-
-            return {
-                id: ad.id || `ad_${Date.now()}_${idx}`,
-                title: titleEl ? titleEl.value.trim() : (ad.title || ''),
-                links,
-                timerSeconds
-            };
-        });
-    }
-
-    function addMoreSponsorAd() {
-        syncAdInputsToState();
-        const nextNum = appState.sponsorAds.length + 1;
-        appState.sponsorAds.push({
-            id: `ad_${Date.now()}_${nextNum}`,
-            title: `Sponsor Offer #${nextNum}`,
-            links: ['', '', ''],
-            timerSeconds: Shared.DEFAULT_TIMER_SECONDS
-        });
-        appState = Shared.saveAppState(appState);
-        renderAdminAdsForm();
-        Shared.showToast(`Ad #${nextNum} added`, 'info');
-    }
-
-    function deleteSponsorAd(idx) {
-        syncAdInputsToState();
-        if (idx < 0 || idx >= appState.sponsorAds.length) return;
-        appState.sponsorAds.splice(idx, 1);
-        appState = Shared.saveAppState(appState);
-        renderAdminAdsForm();
-        Shared.showToast('Sponsor Ad removed', 'info');
-    }
-
-    function renderAdminAdsForm() {
-        const container = document.getElementById('admin-ads-form-list');
-        if (!container) return;
-
-        updateAdsCounters();
-        container.innerHTML = '';
-
-        if (appState.sponsorAds.length === 0) {
-            container.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No sponsor ads. Links unlock instantly or click "Add More Ad".</div>';
-            return;
-        }
-
-        appState.sponsorAds.forEach((ad, idx) => {
-            const links = Array.isArray(ad.links) ? ad.links : [ad.link || '', '', ''];
-            const timerVal = ad.timerSeconds || Shared.DEFAULT_TIMER_SECONDS;
-            const block = document.createElement('div');
-            block.className = 'admin-ad-card rounded-xl p-2 space-y-1.5';
-            block.innerHTML = `
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold text-blue-700">Ad Step #${idx + 1}</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-700">${timerVal}s Timer</span>
-                        <button type="button" data-delete-ad="${idx}" title="Remove Ad" class="glass-btn glass-btn-tint-indigo w-6 h-6 rounded-md flex items-center justify-center">
-                            <i class="fa-solid fa-trash text-[9px]"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="grid grid-cols-3 gap-1.5 items-end">
-                    <div class="col-span-2">
-                        <label class="text-[9px] font-bold text-slate-500 block mb-0.5">Ad Title (Optional)</label>
-                        <input
-                            type="text"
-                            data-ad-field="title"
-                            data-ad-idx="${idx}"
-                            value="${Shared.escapeHtml(ad.title)}"
-                            placeholder="Ad #${idx + 1} Title"
-                            class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"
-                        />
-                    </div>
-                    <div>
-                        <label class="text-[9px] font-bold text-slate-500 block mb-0.5">1 Timer (Sec)</label>
-                        <input
-                            type="number"
-                            min="1"
-                            max="300"
-                            data-ad-field="timerSeconds"
-                            data-ad-idx="${idx}"
-                            value="${timerVal}"
-                            class="glass-input w-full rounded-md px-2 py-1.5 text-xs font-extrabold text-center text-blue-700 outline-none"
-                        />
-                    </div>
-                </div>
-                <div class="space-y-1 pt-0.5">
-                    <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-500 block">3 Sponsor Links (1 Shared Timer • Optional)</span>
-                    <input
-                        type="text"
-                        data-ad-field="link0"
-                        data-ad-idx="${idx}"
-                        value="${Shared.escapeHtml(links[0] || '')}"
-                        placeholder="Link 1 URL (Optional)"
-                        class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
-                    />
-                    <input
-                        type="text"
-                        data-ad-field="link1"
-                        data-ad-idx="${idx}"
-                        value="${Shared.escapeHtml(links[1] || '')}"
-                        placeholder="Link 2 URL (Optional)"
-                        class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
-                    />
-                    <input
-                        type="text"
-                        data-ad-field="link2"
-                        data-ad-idx="${idx}"
-                        value="${Shared.escapeHtml(links[2] || '')}"
-                        placeholder="Link 3 URL (Optional)"
-                        class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
-                    />
-                </div>
-            `;
-            container.appendChild(block);
-        });
-    }
-
-    function saveAdminSponsorAds() {
-        syncAdInputsToState();
-        appState = Shared.saveAppState(appState);
-        renderAdminAdsForm();
-        const activeCount = Shared.getActiveSponsorAds(appState).length;
-        Shared.showToast(`Saved! ${activeCount} active ad step${activeCount === 1 ? '' : 's'}`, 'success');
+        }, 'glass-btn-tint-green');
     }
 
     function bindEvents() {
         const brandHomeBtn = document.getElementById('admin-brand-home-btn');
         const goUserPanelBtn = document.getElementById('btn-go-user-panel');
-        const loginHomeBtn = document.getElementById('btn-admin-login-home');
+        const loginForm = document.getElementById('admin-login-form');
         const loginBtn = document.getElementById('btn-admin-login');
         const userInput = document.getElementById('admin-user-input');
         const passInput = document.getElementById('admin-pass-input');
@@ -633,22 +563,23 @@
         const cancelEditLinkBtn = document.getElementById('btn-cancel-edit-link');
         const linksListEl = document.getElementById('admin-links-list');
 
-        const adsListEl = document.getElementById('admin-ads-form-list');
-        const addMoreAdBtn = document.getElementById('btn-add-more-ad');
-        const saveAdsBtn = document.getElementById('btn-save-ads');
-
         const navTasksBtn = document.getElementById('nav-admin-tasks');
         const navLinksBtn = document.getElementById('nav-admin-links');
-        const navAdsBtn = document.getElementById('nav-admin-ads');
         const logoutBtn = document.getElementById('btn-admin-logout');
 
         if (brandHomeBtn) brandHomeBtn.addEventListener('click', goToUserPanel);
         if (goUserPanelBtn) goUserPanelBtn.addEventListener('click', goToUserPanel);
-        if (loginHomeBtn) loginHomeBtn.addEventListener('click', goToUserPanel);
-        if (loginBtn) loginBtn.addEventListener('click', handleAdminLogin);
+        if (loginForm) {
+            loginForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                handleAdminLogin();
+            });
+        } else if (loginBtn) {
+            loginBtn.addEventListener('click', handleAdminLogin);
+        }
 
         [userInput, passInput].forEach(input => {
-            if (!input) return;
+            if (!input || loginForm) return;
             input.addEventListener('keydown', (event) => {
                 if (event.key === 'Enter') {
                     event.preventDefault();
@@ -710,30 +641,14 @@
             });
         }
 
-        if (adsListEl) {
-            adsListEl.addEventListener('click', (event) => {
-                const delAdBtn = event.target.closest('[data-delete-ad]');
-                if (delAdBtn) {
-                    const idx = Number(delAdBtn.getAttribute('data-delete-ad'));
-                    if (!Number.isNaN(idx)) deleteSponsorAd(idx);
-                }
-            });
-        }
-
-        if (addMoreAdBtn) addMoreAdBtn.addEventListener('click', addMoreSponsorAd);
-        if (saveAdsBtn) saveAdsBtn.addEventListener('click', saveAdminSponsorAds);
-
         if (navTasksBtn) navTasksBtn.addEventListener('click', () => switchAdminTab('tasks'));
         if (navLinksBtn) navLinksBtn.addEventListener('click', () => switchAdminTab('links'));
-        if (navAdsBtn) navAdsBtn.addEventListener('click', () => switchAdminTab('ads'));
         if (logoutBtn) logoutBtn.addEventListener('click', handleAdminLogout);
     }
 
     global.addEventListener('storage', (event) => {
         if (event.key === Shared.STORAGE_KEY) {
-            appState = Shared.loadAppState();
-            Shared.updateHeaderBalances(appState);
-            updateAdsCounters();
+            adminData = Shared.loadAdminDataLocal();
             if (isLoggedIn) {
                 if (activeTab === 'tasks') {
                     renderStarBannerForm();
@@ -742,11 +657,38 @@
                 if (activeTab === 'links') renderAdminLinks();
             }
         }
+        if (event.key === Shared.USER_PROGRESS_KEY) {
+            userProgress = Shared.loadUserProgress();
+            Shared.updateHeaderBalances(userProgress);
+        }
     });
 
     global.addEventListener('DOMContentLoaded', () => {
         bindEvents();
-        Shared.updateHeaderBalances(appState);
+        Shared.updateHeaderBalances(userProgress);
         renderAdminAuthView();
+
+        Shared.subscribeAdminData((nextData, source) => {
+            const bannerChanged = JSON.stringify(adminData.starBanner) !== JSON.stringify(nextData.starBanner);
+            const tasksChanged = JSON.stringify(adminData.tasks) !== JSON.stringify(nextData.tasks);
+            const linksChanged = JSON.stringify(adminData.links) !== JSON.stringify(nextData.links);
+
+            adminData = nextData;
+            const statusEl = document.getElementById('firebase-status-tasks');
+            if (statusEl) {
+                statusEl.textContent = source === 'firebase' ? 'Firebase Live' : 'Local Cache';
+            }
+            if (isLoggedIn) {
+                if (activeTab === 'tasks') {
+                    const activeEl = document.activeElement;
+                    const editingBanner = activeEl && typeof activeEl.id === 'string' && activeEl.id.startsWith('banner-');
+                    if (bannerChanged && !editingBanner) renderStarBannerForm();
+                    if (tasksChanged) renderAdminTasks();
+                }
+                if (activeTab === 'links' && linksChanged) {
+                    renderAdminLinks();
+                }
+            }
+        });
     });
 })(window);
