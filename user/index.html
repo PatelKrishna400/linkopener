@@ -18,7 +18,7 @@
 </head>
 <body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-black m-0 p-0">
 
-    <!-- Telegram Mini App 9:16 Portrait App Shell (Blue Theme) -->
+    <!-- Telegram Mini App 9:16 Portrait App Shell (3D Blue LinkOpener Edition) -->
     <div id="user-shell" class="tma-9-16-frame glass-shell flex flex-col overflow-hidden relative rounded-none">
 
         <!-- Soft Blue Ambient Background Orbs Inside Shell -->
@@ -29,22 +29,24 @@
         <!-- Static Top Header -->
         <header id="user-header" class="glass-bar border-b px-2.5 py-2 flex items-center justify-between shrink-0 z-20">
             <button type="button" id="brand-home-btn" class="flex items-center gap-2 text-left group">
-                <!-- 3D Blue App Logo -->
-                <div class="w-8 h-8 sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950 flex items-center justify-center shrink-0">
-                    <svg viewBox="0 0 36 36" class="w-5 h-5 drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)]" fill="none">
+                <!-- 3D Beveled LinkOpener Logo -->
+                <div class="w-9 h-9 sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 40 40" class="w-6 h-6 drop-shadow-[0_3px_3px_rgba(15,23,42,0.5)]" fill="none">
                         <defs>
-                            <linearGradient id="userLogoIce3d" x1="0" y1="0" x2="1" y2="1">
+                            <linearGradient id="userLogoChain3d" x1="6" y1="6" x2="34" y2="34" gradientUnits="userSpaceOnUse">
                                 <stop offset="0%" stop-color="#FFFFFF"/>
-                                <stop offset="50%" stop-color="#E0F2FE"/>
-                                <stop offset="100%" stop-color="#7DD3FC"/>
+                                <stop offset="55%" stop-color="#E0F2FE"/>
+                                <stop offset="100%" stop-color="#38BDF8"/>
                             </linearGradient>
                         </defs>
-                        <path d="M14.5 21.5L21.5 14.5M12 16.5L9.5 19C7.5 21 7.5 24.5 9.5 26.5C11.5 28.5 15 28.5 17 26.5L19.5 24M16.5 12L19 9.5C21 7.5 24.5 7.5 26.5 9.5C28.5 11.5 28.5 15 26.5 17L24 19.5" stroke="url(#userLogoIce3d)" stroke-width="3.4" stroke-linecap="round"/>
+                        <path d="M16 24L24 16M13.5 18.5L10.5 21.5C8.2 23.8 8.2 27.4 10.5 29.7C12.8 32 16.4 32 18.7 29.7L21.7 26.7M18.3 13.3L21.3 10.3C23.6 8 27.2 8 29.5 10.3C31.8 12.6 31.8 16.2 29.5 18.5L26.5 21.5" stroke="#0F172A" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" transform="translate(0, 1.2)"/>
+                        <path d="M16 24L24 16M13.5 18.5L10.5 21.5C8.2 23.8 8.2 27.4 10.5 29.7C12.8 32 16.4 32 18.7 29.7L21.7 26.7M18.3 13.3L21.3 10.3C23.6 8 27.2 8 29.5 10.3C31.8 12.6 31.8 16.2 29.5 18.5L26.5 21.5" stroke="url(#userLogoChain3d)" stroke-width="3.6" stroke-linecap="round"/>
+                        <circle cx="30" cy="10" r="2" fill="#FFFFFF"/>
                     </svg>
                 </div>
                 <div>
                     <h1 class="text-xs font-black tracking-tight text-slate-900 leading-none">LinkOpener</h1>
-                    <span class="text-[8px] font-bold text-blue-600 uppercase tracking-wider block mt-0.5">User Panel</span>
+                    <span class="text-[8px] font-extrabold text-blue-600 uppercase tracking-wider block mt-0.5">3D Mini App</span>
                 </div>
             </button>
 
@@ -63,7 +65,7 @@
                 </div>
 
                 <!-- Circular 3D Blue Admin Button -->
-                <button type="button" id="open-admin-btn" title="Admin Access" class="w-8 h-8 rounded-full sticker-3d bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-900 flex items-center justify-center text-white">
+                <button type="button" id="open-admin-btn" title="Admin Access" class="w-8 h-8 rounded-full sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950 flex items-center justify-center text-white">
                     <i class="fa-solid fa-user-shield text-[11px] drop-shadow"></i>
                 </button>
             </div>
@@ -76,18 +78,26 @@
             <div id="view-home" class="space-y-2 animate-view">
 
                 <!-- 3D Blue User Hero Banner -->
-                <section class="banner-3d bg-gradient-to-r from-slate-900 via-blue-900 to-sky-700 p-2.5 text-white flex items-center justify-between gap-2">
+                <section class="banner-3d bg-gradient-to-r from-slate-950 via-blue-900 to-sky-600 p-2.5 text-white flex items-center justify-between gap-2">
                     <div class="min-w-0 leading-tight z-10">
-                        <span class="inline-block text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/15 text-sky-200 border border-white/25 mb-1">Instant Access</span>
+                        <span class="inline-block text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/15 text-sky-200 border border-white/25 mb-1">LinkOpener Pro</span>
                         <h2 class="text-xs font-black tracking-tight text-white truncate">Unlock Links &amp; Earn Rewards</h2>
                         <p class="text-[10px] text-sky-100/90 font-semibold truncate">Watch Ads or Use Coins Ad-Free</p>
                     </div>
-                    <!-- 3D Blue Star Emblem Sticker -->
-                    <div class="w-12 h-12 sticker-3d animate-sticker bg-gradient-to-br from-sky-300 via-blue-500 to-indigo-700 flex items-center justify-center shrink-0">
-                        <svg viewBox="0 0 48 48" class="w-9 h-9 drop-shadow-[0_3px_3px_rgba(0,0,0,0.4)]" fill="none">
-                            <circle cx="24" cy="24" r="16" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="2.5"/>
-                            <circle cx="24" cy="24" r="11" fill="#2563EB"/>
-                            <path d="M24 15L26.6 20.5L32.5 21.3L28.2 25.4L29.3 31.2L24 28.4L18.7 31.2L19.8 25.4L15.5 21.3L21.4 20.5L24 15Z" fill="#FFFFFF"/>
+                    <!-- 3D Sculpted Link Vault Medallion Sticker -->
+                    <div class="w-12 h-12 sticker-3d animate-sticker bg-gradient-to-br from-sky-300 via-blue-500 to-indigo-800 flex items-center justify-center shrink-0">
+                        <svg viewBox="0 0 48 48" class="w-9 h-9 drop-shadow-[0_4px_4px_rgba(15,23,42,0.45)]" fill="none">
+                            <defs>
+                                <linearGradient id="heroRing3d" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#FFFFFF"/>
+                                    <stop offset="55%" stop-color="#BAE6FD"/>
+                                    <stop offset="100%" stop-color="#38BDF8"/>
+                                </linearGradient>
+                            </defs>
+                            <circle cx="24" cy="24" r="17" fill="#1E3A8A" stroke="url(#heroRing3d)" stroke-width="2.8"/>
+                            <circle cx="24" cy="24" r="12.5" fill="#2563EB" stroke="#93C5FD" stroke-width="1"/>
+                            <path d="M24 13L27.1 19.6L34.4 20.6L29.1 25.6L30.4 32.8L24 29.4L17.6 32.8L18.9 25.6L13.6 20.6L20.9 19.6L24 13Z" fill="#FFFFFF"/>
+                            <path d="M24 13L24 29.4L17.6 32.8L18.9 25.6L13.6 20.6L20.9 19.6L24 13Z" fill="#E0F2FE" fill-opacity="0.55"/>
                         </svg>
                     </div>
                 </section>
@@ -96,12 +106,13 @@
                 <section class="glass-card rounded-xl p-2.5 space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
-                            <!-- 3D Blue Key Sticker -->
+                            <!-- 3D Beveled Vault Key Sticker -->
                             <div class="w-10 h-10 sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950 flex items-center justify-center shrink-0">
-                                <svg viewBox="0 0 44 44" class="w-7 h-7 drop-shadow-[0_3px_3px_rgba(0,0,0,0.45)]" fill="none">
-                                    <circle cx="16" cy="18" r="7.5" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="2"/>
-                                    <circle cx="16" cy="18" r="3" fill="#1D4ED8"/>
-                                    <path d="M22 22L34 34M30 30L34 26M26 26L30 22" stroke="#E0F2FE" stroke-width="3.5" stroke-linecap="round"/>
+                                <svg viewBox="0 0 44 44" class="w-7 h-7 drop-shadow-[0_3px_3px_rgba(15,23,42,0.5)]" fill="none">
+                                    <circle cx="16.5" cy="17.5" r="8" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2"/>
+                                    <circle cx="16.5" cy="17.5" r="3.4" fill="#1D4ED8"/>
+                                    <path d="M22.5 22.5L35 35M30.5 30.5L35 26M26.5 26.5L31 22" stroke="#E0F2FE" stroke-width="3.6" stroke-linecap="round"/>
+                                    <circle cx="14" cy="14" r="1.4" fill="#FFFFFF"/>
                                 </svg>
                             </div>
                             <div class="min-w-0 leading-tight">
@@ -109,7 +120,7 @@
                                 <span class="text-[10px] font-semibold text-slate-500">Unlock Protected Link</span>
                             </div>
                         </div>
-                        <span id="home-steps-badge" class="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-blue-600/10 text-blue-700 shrink-0">3 Steps</span>
+                        <span id="home-steps-badge" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-blue-600/10 text-blue-700 shrink-0">5 Steps</span>
                     </div>
 
                     <div class="relative">
@@ -145,13 +156,14 @@
                 <section class="glass-card rounded-xl p-2.5 space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
-                            <!-- 3D Blue Gift Box Sticker -->
-                            <div class="w-10 h-10 sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-700 flex items-center justify-center shrink-0">
-                                <svg viewBox="0 0 44 44" class="w-7 h-7 drop-shadow-[0_3px_3px_rgba(0,0,0,0.4)]" fill="none">
+                            <!-- 3D Faceted Gift Box Sticker -->
+                            <div class="w-10 h-10 sticker-3d bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800 flex items-center justify-center shrink-0">
+                                <svg viewBox="0 0 44 44" class="w-7 h-7 drop-shadow-[0_3px_3px_rgba(15,23,42,0.45)]" fill="none">
                                     <rect x="9" y="18" width="26" height="17" rx="3" fill="#EFF6FF" stroke="#BAE6FD" stroke-width="1.5"/>
-                                    <rect x="7" y="13" width="30" height="6" rx="2" fill="#BAE6FD"/>
-                                    <rect x="20" y="13" width="4" height="22" fill="#2563EB"/>
-                                    <path d="M22 13C19 8 13 8 15 13H22ZM22 13C25 8 31 8 29 13H22Z" fill="#2563EB"/>
+                                    <rect x="9" y="18" width="13" height="17" rx="2" fill="#DBEAFE" fill-opacity="0.55"/>
+                                    <rect x="7" y="12.5" width="30" height="6.5" rx="2" fill="#BAE6FD"/>
+                                    <rect x="20" y="12.5" width="4" height="22.5" fill="#2563EB"/>
+                                    <path d="M22 12.5C18.5 7.5 12.5 8 15 12.5H22ZM22 12.5C25.5 7.5 31.5 8 29 12.5H22Z" fill="#3B82F6"/>
                                 </svg>
                             </div>
                             <div class="min-w-0 leading-tight">
@@ -167,21 +179,26 @@
                     </div>
                 </section>
 
-                <!-- 3D Blue Star Earning Tasks Banner Tab -->
-                <section id="btn-open-coin-tasks" role="button" tabindex="0" class="user-tasks-banner banner-3d bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 p-2.5 cursor-pointer group text-white">
+                <!-- Upgraded 3D Star Earning Tasks Banner (Admin Editable) -->
+                <section id="btn-open-coin-tasks" role="button" tabindex="0" class="user-tasks-banner banner-3d bg-gradient-to-r from-slate-900 via-blue-700 to-sky-500 p-2.5 cursor-pointer group text-white">
                     <div class="flex items-center gap-2.5 relative z-10">
-                        <div class="w-11 h-11 sticker-3d animate-sticker bg-gradient-to-br from-sky-200 via-blue-400 to-indigo-700 flex items-center justify-center shrink-0">
-                            <svg viewBox="0 0 48 48" class="w-8 h-8 drop-shadow-[0_3px_3px_rgba(0,0,0,0.4)]" fill="none">
-                                <path d="M24 6L29.2 16.8L41 18.4L32.4 26.6L34.5 38.4L24 32.8L13.5 38.4L15.6 26.6L7 18.4L18.8 16.8L24 6Z" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- 3D Faceted Star Trophy Sticker -->
+                        <div class="w-12 h-12 sticker-3d animate-sticker bg-gradient-to-br from-sky-200 via-blue-500 to-indigo-800 flex items-center justify-center shrink-0">
+                            <svg viewBox="0 0 48 48" class="w-9 h-9 drop-shadow-[0_4px_4px_rgba(15,23,42,0.45)]" fill="none">
+                                <circle cx="24" cy="24" r="18" fill="#1E40AF" fill-opacity="0.45" stroke="#BAE6FD" stroke-width="1.5"/>
+                                <path d="M24 7L29.1 17.4L40.6 19.1L32.3 27.1L34.3 38.5L24 33.1L13.7 38.5L15.7 27.1L7.4 19.1L18.9 17.4L24 7Z" fill="#FFFFFF" stroke="#E0F2FE" stroke-width="1.5" stroke-linejoin="round"/>
+                                <path d="M24 7L24 33.1L13.7 38.5L15.7 27.1L7.4 19.1L18.9 17.4L24 7Z" fill="#BAE6FD" fill-opacity="0.55"/>
+                                <circle cx="36" cy="12" r="1.8" fill="#FFFFFF"/>
                             </svg>
                         </div>
                         <div class="flex-1 min-w-0 leading-tight">
-                            <span class="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/20 text-sky-100 border border-white/30">+50 Stars / Task</span>
-                            <h3 class="text-xs font-black text-white mt-0.5 truncate">Star Earning Tasks</h3>
-                            <span class="text-[10px] font-bold text-sky-100">500 Stars = 10 Coins</span>
+                            <span id="home-star-banner-badge" class="inline-block text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/20 text-sky-100 border border-white/30">+50 Stars / Task</span>
+                            <h3 id="home-star-banner-title" class="text-xs font-black text-white mt-0.5 truncate">Star Earning Tasks</h3>
+                            <span id="home-star-banner-subtitle" class="text-[10px] font-bold text-sky-100 block truncate">500 Stars = 10 Coins</span>
                         </div>
-                        <div class="w-7 h-7 rounded-lg bg-white/20 border border-white/40 flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
-                            <i class="fa-solid fa-chevron-right text-[10px] text-white"></i>
+                        <div class="px-2 py-1 rounded-lg bg-white/20 border border-white/40 flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
+                            <span class="text-[9px] font-black uppercase tracking-wide">Open</span>
+                            <i class="fa-solid fa-chevron-right text-[9px] text-white"></i>
                         </div>
                     </div>
                 </section>
@@ -202,24 +219,27 @@
                     </div>
                 </div>
 
-                <!-- 3D Blue 500 Stars = 10 Coins Banner -->
-                <div class="banner-3d bg-gradient-to-r from-blue-700 via-indigo-600 to-sky-500 p-2.5 text-white space-y-1.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <div class="w-9 h-9 sticker-3d bg-gradient-to-br from-sky-200 via-blue-400 to-indigo-700 flex items-center justify-center shrink-0">
-                                <svg viewBox="0 0 40 40" class="w-6 h-6 drop-shadow" fill="none">
-                                    <circle cx="20" cy="20" r="14" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="2"/>
-                                    <path d="M20 11L22.5 16.5L28.5 17.2L24 21.3L25.2 27.2L20 24.3L14.8 27.2L16 21.3L11.5 17.2L17.5 16.5L20 11Z" fill="#1D4ED8"/>
+                <!-- Upgraded 3D Star Earning Tasks Showcase Banner (Admin Editable) -->
+                <div class="banner-3d bg-gradient-to-r from-slate-900 via-blue-700 to-sky-500 p-3 text-white space-y-2">
+                    <div class="flex items-center justify-between gap-2 relative z-10">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-11 h-11 sticker-3d animate-sticker bg-gradient-to-br from-sky-200 via-blue-400 to-indigo-800 flex items-center justify-center shrink-0">
+                                <svg viewBox="0 0 44 44" class="w-8 h-8 drop-shadow-[0_3px_3px_rgba(15,23,42,0.45)]" fill="none">
+                                    <circle cx="22" cy="22" r="16" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="2"/>
+                                    <circle cx="22" cy="22" r="11.5" fill="#2563EB"/>
+                                    <path d="M22 12L24.8 18.1L31.4 18.9L26.5 23.4L27.8 30L22 26.8L16.2 30L17.5 23.4L12.6 18.9L19.2 18.1L22 12Z" fill="#FFFFFF"/>
+                                    <path d="M22 12L22 26.8L16.2 30L17.5 23.4L12.6 18.9L19.2 18.1L22 12Z" fill="#BAE6FD" fill-opacity="0.5"/>
                                 </svg>
                             </div>
                             <div class="min-w-0 leading-tight">
-                                <span class="text-[11px] font-black text-white block truncate">500 Stars = 10 Coins Gift</span>
-                                <span class="text-[9px] font-semibold text-sky-100">Auto-converts at 500 Stars</span>
+                                <span class="inline-block text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-white/15 text-sky-100 border border-white/25 mb-0.5">Star Rewards</span>
+                                <span id="tasks-gift-banner-title" class="text-xs font-black text-white block truncate">500 Stars = 10 Coins Gift</span>
+                                <span id="tasks-gift-banner-subtitle" class="text-[9px] font-semibold text-sky-100 block truncate">Auto-converts at 500 Stars</span>
                             </div>
                         </div>
-                        <span id="star-gift-counter" class="text-[11px] font-black text-sky-100 shrink-0">0 / 500 ★</span>
+                        <span id="star-gift-counter" class="text-[11px] font-black px-2 py-0.5 rounded-lg bg-white/15 border border-white/25 text-sky-100 shrink-0">0 / 500 ★</span>
                     </div>
-                    <div class="w-full h-2 rounded-full bg-black/25 p-0.5 overflow-hidden">
+                    <div class="w-full h-2 rounded-full bg-black/30 p-0.5 overflow-hidden relative z-10">
                         <div id="star-gift-bar" class="h-full rounded-full bg-gradient-to-r from-sky-200 via-cyan-300 to-white transition-all duration-500 w-0"></div>
                     </div>
                 </div>
@@ -237,10 +257,10 @@
                         Cancel
                     </button>
                     <span id="unlock-code-badge" class="glass-card px-2 py-1 rounded-lg text-[11px] font-extrabold text-blue-600 tracking-wider">CODE</span>
-                    <span id="unlock-step-counter" class="text-[11px] font-extrabold text-slate-700">Step 1 / 3</span>
+                    <span id="unlock-step-counter" class="text-[11px] font-extrabold text-slate-700">Step 1 / 5</span>
                 </div>
 
-                <!-- Step Progress Bar -->
+                <!-- Step Progress Bar (1 Timer per Ad Step, up to 3 Sponsor Links) -->
                 <div id="unlock-step-card" class="glass-card rounded-xl p-2.5 space-y-2">
                     <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
                         <span id="unlock-step-title">Sponsor Ad Step 1</span>
@@ -248,7 +268,7 @@
                     </div>
 
                     <div class="w-full h-1.5 rounded-full bg-slate-900/10 overflow-hidden">
-                        <div id="unlock-step-progress" class="h-full bg-gradient-to-r from-blue-600 to-sky-400 transition-all duration-300 w-1/3"></div>
+                        <div id="unlock-step-progress" class="h-full bg-gradient-to-r from-blue-600 to-sky-400 transition-all duration-300 w-1/5"></div>
                     </div>
 
                     <!-- Sponsor Ad Box -->
@@ -259,21 +279,7 @@
                         </div>
                         <h4 id="sponsor-ad-title" class="text-xs font-extrabold text-slate-900 leading-tight">Sponsor Offer</h4>
                         <p id="sponsor-ad-desc" class="text-[10px] text-slate-600 truncate">Visit sponsor link or wait for timer to proceed.</p>
-                        <button type="button" id="btn-visit-sponsor" class="glass-btn glass-btn-tint-blue w-full py-1.5 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1">
-                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                            Visit Sponsor Link
-                        </button>
-                    </div>
-
-                    <!-- Optional Ad Code Verification Input (Shown only when Ad has a Code) -->
-                    <div id="unlock-ad-code-wrap" class="hidden space-y-1">
-                        <label for="unlock-ad-code-input" class="text-[10px] font-extrabold text-blue-700 block">Enter Ad Verify Code</label>
-                        <input
-                            type="text"
-                            id="unlock-ad-code-input"
-                            placeholder="ENTER AD CODE"
-                            class="glass-input w-full rounded-lg px-2.5 py-1.5 text-center text-xs font-extrabold tracking-widest uppercase text-slate-900 outline-none"
-                        />
+                        <div id="sponsor-links-list" class="space-y-1.5"></div>
                     </div>
 
                     <button type="button" id="next-step-btn" disabled class="glass-btn glass-btn-blue w-full py-2 rounded-lg text-xs font-extrabold opacity-50 cursor-not-allowed">

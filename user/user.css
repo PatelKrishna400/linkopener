@@ -1,7 +1,11 @@
-/* User Panel Specific Styles (Blue Theme) */
+/* User Panel Specific Styles (LinkOpener 3D Blue Edition) */
 
 .user-tasks-banner {
     transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.user-tasks-banner:hover {
+    transform: translateY(-1px);
 }
 
 .user-tasks-banner:active {

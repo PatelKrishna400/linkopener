@@ -111,9 +111,55 @@
             activeNavEl.classList.add('glass-btn-blue');
         }
 
-        if (tabName === 'tasks') renderAdminTasks();
+        if (tabName === 'tasks') {
+            renderStarBannerForm();
+            renderAdminTasks();
+        }
         if (tabName === 'links') renderAdminLinks();
         if (tabName === 'ads') renderAdminAdsForm();
+    }
+
+    // Star Earning Task Banner Editor
+    function renderStarBannerForm() {
+        const banner = appState.starBanner || Shared.DEFAULT_STAR_BANNER;
+        const badgeEl = document.getElementById('banner-badge-input');
+        const titleEl = document.getElementById('banner-title-input');
+        const subEl = document.getElementById('banner-subtitle-input');
+        const giftTitleEl = document.getElementById('banner-gift-title-input');
+        const giftSubEl = document.getElementById('banner-gift-subtitle-input');
+
+        if (badgeEl) badgeEl.value = banner.badge || '';
+        if (titleEl) titleEl.value = banner.title || '';
+        if (subEl) subEl.value = banner.subtitle || '';
+        if (giftTitleEl) giftTitleEl.value = banner.giftTitle || '';
+        if (giftSubEl) giftSubEl.value = banner.giftSubtitle || '';
+    }
+
+    function saveStarBannerSettings() {
+        const badgeEl = document.getElementById('banner-badge-input');
+        const titleEl = document.getElementById('banner-title-input');
+        const subEl = document.getElementById('banner-subtitle-input');
+        const giftTitleEl = document.getElementById('banner-gift-title-input');
+        const giftSubEl = document.getElementById('banner-gift-subtitle-input');
+
+        appState.starBanner = Shared.normalizeStarBanner({
+            badge: badgeEl ? badgeEl.value : '',
+            title: titleEl ? titleEl.value : '',
+            subtitle: subEl ? subEl.value : '',
+            giftTitle: giftTitleEl ? giftTitleEl.value : '',
+            giftSubtitle: giftSubEl ? giftSubEl.value : ''
+        });
+
+        appState = Shared.saveAppState(appState);
+        renderStarBannerForm();
+        Shared.showToast('Star Task Banner updated!', 'success');
+    }
+
+    function resetStarBannerSettings() {
+        appState.starBanner = { ...Shared.DEFAULT_STAR_BANNER };
+        appState = Shared.saveAppState(appState);
+        renderStarBannerForm();
+        Shared.showToast('Banner reset to default', 'info');
     }
 
     // Star Tasks CRUD + Edit
@@ -160,6 +206,7 @@
         if (submitBtn) submitBtn.textContent = 'Update Star Task';
         if (cancelBtn) cancelBtn.classList.remove('hidden');
         if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
+        renderAdminTasks();
     }
 
     function addOrUpdateAdminTask() {
@@ -225,7 +272,7 @@
         listEl.innerHTML = '';
 
         if (appState.tasks.length === 0) {
-            listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No tasks yet.</div>';
+            listEl.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No tasks yet. Add your first task above.</div>';
             paginationEl.innerHTML = '';
             return;
         }
@@ -414,35 +461,40 @@
         });
     }
 
-    // Dynamic Sponsor Ads Manager (Default 3 Optional + Add More + Delete + Optional Code)
+    // 5+ Sponsor Ads Manager (Title + 3 Optional Links + 1 Timer per Ad)
     function syncAdInputsToState() {
         const container = document.getElementById('admin-ads-form-list');
         if (!container) return;
 
         appState.sponsorAds = appState.sponsorAds.map((ad, idx) => {
             const titleEl = container.querySelector(`[data-ad-field="title"][data-ad-idx="${idx}"]`);
-            const linkEl = container.querySelector(`[data-ad-field="link"][data-ad-idx="${idx}"]`);
-            const codeEl = container.querySelector(`[data-ad-field="code"][data-ad-idx="${idx}"]`);
+            const timerEl = container.querySelector(`[data-ad-field="timerSeconds"][data-ad-idx="${idx}"]`);
+            const link0El = container.querySelector(`[data-ad-field="link0"][data-ad-idx="${idx}"]`);
+            const link1El = container.querySelector(`[data-ad-field="link1"][data-ad-idx="${idx}"]`);
+            const link2El = container.querySelector(`[data-ad-field="link2"][data-ad-idx="${idx}"]`);
 
-            if (!titleEl && !linkEl && !codeEl) return ad;
+            if (!titleEl && !timerEl && !link0El) return ad;
+
+            const existingLinks = Array.isArray(ad.links) ? ad.links : ['', '', ''];
+            const links = [
+                link0El ? link0El.value.trim() : (existingLinks[0] || ''),
+                link1El ? link1El.value.trim() : (existingLinks[1] || ''),
+                link2El ? link2El.value.trim() : (existingLinks[2] || '')
+            ];
+
+            const rawTimer = timerEl ? timerEl.value : ad.timerSeconds;
+            const parsedTimer = parseInt(rawTimer, 10);
+            const timerSeconds = !Number.isNaN(parsedTimer) && parsedTimer >= 1
+                ? Math.min(parsedTimer, 300)
+                : Shared.DEFAULT_TIMER_SECONDS;
 
             return {
                 id: ad.id || `ad_${Date.now()}_${idx}`,
                 title: titleEl ? titleEl.value.trim() : (ad.title || ''),
-                link: linkEl ? linkEl.value.trim() : (ad.link || ''),
-                code: codeEl ? codeEl.value.trim().toUpperCase() : (ad.code || '')
+                links,
+                timerSeconds
             };
         });
-    }
-
-    function generateRandomAdCode(idx) {
-        syncAdInputsToState();
-        const code = 'AD' + Math.floor(100 + Math.random() * 900);
-        if (appState.sponsorAds[idx]) {
-            appState.sponsorAds[idx].code = code;
-        }
-        const input = document.querySelector(`[data-ad-field="code"][data-ad-idx="${idx}"]`);
-        if (input) input.value = code;
     }
 
     function addMoreSponsorAd() {
@@ -451,8 +503,8 @@
         appState.sponsorAds.push({
             id: `ad_${Date.now()}_${nextNum}`,
             title: `Sponsor Offer #${nextNum}`,
-            link: '',
-            code: ''
+            links: ['', '', ''],
+            timerSeconds: Shared.DEFAULT_TIMER_SECONDS
         });
         appState = Shared.saveAppState(appState);
         renderAdminAdsForm();
@@ -476,51 +528,76 @@
         container.innerHTML = '';
 
         if (appState.sponsorAds.length === 0) {
-            container.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No sponsor ads. Links will unlock instantly or click "Add More Ad".</div>';
+            container.innerHTML = '<div class="text-[11px] font-bold text-slate-400 text-center py-2">No sponsor ads. Links unlock instantly or click "Add More Ad".</div>';
             return;
         }
 
         appState.sponsorAds.forEach((ad, idx) => {
+            const links = Array.isArray(ad.links) ? ad.links : [ad.link || '', '', ''];
+            const timerVal = ad.timerSeconds || Shared.DEFAULT_TIMER_SECONDS;
             const block = document.createElement('div');
-            block.className = 'glass-input rounded-lg p-2 space-y-1.5';
+            block.className = 'admin-ad-card rounded-xl p-2 space-y-1.5';
             block.innerHTML = `
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-extrabold text-blue-600">Ad Step #${idx + 1}</span>
+                    <span class="text-[11px] font-extrabold text-blue-700">Ad Step #${idx + 1}</span>
                     <div class="flex items-center gap-1.5">
-                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-700">Optional</span>
+                        <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-700">${timerVal}s Timer</span>
                         <button type="button" data-delete-ad="${idx}" title="Remove Ad" class="glass-btn glass-btn-tint-indigo w-6 h-6 rounded-md flex items-center justify-center">
                             <i class="fa-solid fa-trash text-[9px]"></i>
                         </button>
                     </div>
                 </div>
-                <input
-                    type="text"
-                    data-ad-field="title"
-                    data-ad-idx="${idx}"
-                    value="${Shared.escapeHtml(ad.title)}"
-                    placeholder="Ad #${idx + 1} Title (Optional)"
-                    class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"
-                />
-                <input
-                    type="text"
-                    data-ad-field="link"
-                    data-ad-idx="${idx}"
-                    value="${Shared.escapeHtml(ad.link)}"
-                    placeholder="Ad #${idx + 1} Link URL (Not Required)"
-                    class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
-                />
-                <div class="flex gap-1.5">
+                <div class="grid grid-cols-3 gap-1.5 items-end">
+                    <div class="col-span-2">
+                        <label class="text-[9px] font-bold text-slate-500 block mb-0.5">Ad Title (Optional)</label>
+                        <input
+                            type="text"
+                            data-ad-field="title"
+                            data-ad-idx="${idx}"
+                            value="${Shared.escapeHtml(ad.title)}"
+                            placeholder="Ad #${idx + 1} Title"
+                            class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none"
+                        />
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-500 block mb-0.5">1 Timer (Sec)</label>
+                        <input
+                            type="number"
+                            min="1"
+                            max="300"
+                            data-ad-field="timerSeconds"
+                            data-ad-idx="${idx}"
+                            value="${timerVal}"
+                            class="glass-input w-full rounded-md px-2 py-1.5 text-xs font-extrabold text-center text-blue-700 outline-none"
+                        />
+                    </div>
+                </div>
+                <div class="space-y-1 pt-0.5">
+                    <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-500 block">3 Sponsor Links (1 Shared Timer • Optional)</span>
                     <input
                         type="text"
-                        data-ad-field="code"
+                        data-ad-field="link0"
                         data-ad-idx="${idx}"
-                        value="${Shared.escapeHtml(ad.code || '')}"
-                        placeholder="Ad #${idx + 1} Code (Optional)"
-                        class="glass-input flex-1 rounded-md px-2.5 py-1.5 text-xs font-extrabold uppercase text-slate-900 outline-none"
+                        value="${Shared.escapeHtml(links[0] || '')}"
+                        placeholder="Link 1 URL (Optional)"
+                        class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
                     />
-                    <button type="button" data-gen-ad-code="${idx}" class="glass-btn glass-btn-frost px-2.5 rounded-md text-[10px] font-extrabold">
-                        Gen Code
-                    </button>
+                    <input
+                        type="text"
+                        data-ad-field="link1"
+                        data-ad-idx="${idx}"
+                        value="${Shared.escapeHtml(links[1] || '')}"
+                        placeholder="Link 2 URL (Optional)"
+                        class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
+                    />
+                    <input
+                        type="text"
+                        data-ad-field="link2"
+                        data-ad-idx="${idx}"
+                        value="${Shared.escapeHtml(links[2] || '')}"
+                        placeholder="Link 3 URL (Optional)"
+                        class="glass-input w-full rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none"
+                    />
                 </div>
             `;
             container.appendChild(block);
@@ -530,7 +607,7 @@
     function saveAdminSponsorAds() {
         syncAdInputsToState();
         appState = Shared.saveAppState(appState);
-        updateAdsCounters();
+        renderAdminAdsForm();
         const activeCount = Shared.getActiveSponsorAds(appState).length;
         Shared.showToast(`Saved! ${activeCount} active ad step${activeCount === 1 ? '' : 's'}`, 'success');
     }
@@ -547,6 +624,9 @@
         const addTaskBtn = document.getElementById('btn-add-task');
         const cancelEditTaskBtn = document.getElementById('btn-cancel-edit-task');
         const tasksListEl = document.getElementById('admin-tasks-list');
+
+        const saveBannerBtn = document.getElementById('btn-save-star-banner');
+        const resetBannerBtn = document.getElementById('btn-reset-star-banner');
 
         const genLinkCodeBtn = document.getElementById('btn-gen-link-code');
         const addLinkBtn = document.getElementById('btn-add-link');
@@ -585,6 +665,9 @@
                 renderAdminTasks();
             });
         }
+
+        if (saveBannerBtn) saveBannerBtn.addEventListener('click', saveStarBannerSettings);
+        if (resetBannerBtn) resetBannerBtn.addEventListener('click', resetStarBannerSettings);
 
         if (tasksListEl) {
             tasksListEl.addEventListener('click', (event) => {
@@ -633,12 +716,6 @@
                 if (delAdBtn) {
                     const idx = Number(delAdBtn.getAttribute('data-delete-ad'));
                     if (!Number.isNaN(idx)) deleteSponsorAd(idx);
-                    return;
-                }
-                const genCodeBtn = event.target.closest('[data-gen-ad-code]');
-                if (genCodeBtn) {
-                    const idx = Number(genCodeBtn.getAttribute('data-gen-ad-code'));
-                    if (!Number.isNaN(idx)) generateRandomAdCode(idx);
                 }
             });
         }
@@ -658,7 +735,10 @@
             Shared.updateHeaderBalances(appState);
             updateAdsCounters();
             if (isLoggedIn) {
-                if (activeTab === 'tasks') renderAdminTasks();
+                if (activeTab === 'tasks') {
+                    renderStarBannerForm();
+                    renderAdminTasks();
+                }
                 if (activeTab === 'links') renderAdminLinks();
             }
         }

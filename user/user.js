@@ -12,8 +12,25 @@
     let unlockTimerInterval = null;
     let currentView = 'home';
 
+    function renderStarBannerUI() {
+        const banner = appState.starBanner || Shared.DEFAULT_STAR_BANNER;
+
+        const homeBadge = document.getElementById('home-star-banner-badge');
+        const homeTitle = document.getElementById('home-star-banner-title');
+        const homeSubtitle = document.getElementById('home-star-banner-subtitle');
+        const giftTitle = document.getElementById('tasks-gift-banner-title');
+        const giftSubtitle = document.getElementById('tasks-gift-banner-subtitle');
+
+        if (homeBadge) homeBadge.textContent = banner.badge;
+        if (homeTitle) homeTitle.textContent = banner.title;
+        if (homeSubtitle) homeSubtitle.textContent = banner.subtitle;
+        if (giftTitle) giftTitle.textContent = banner.giftTitle;
+        if (giftSubtitle) giftSubtitle.textContent = banner.giftSubtitle;
+    }
+
     function updateBalancesUI() {
         Shared.updateHeaderBalances(appState);
+        renderStarBannerUI();
 
         const tasksStars = document.getElementById('tasks-view-stars');
         const starGiftCounter = document.getElementById('star-gift-counter');
@@ -124,7 +141,7 @@
             ads: activeAds,
             currentStep: 1,
             totalSteps: activeAds.length,
-            secondsLeft: 5
+            secondsLeft: activeAds[0].timerSeconds || Shared.DEFAULT_TIMER_SECONDS
         };
 
         switchView('unlock');
@@ -165,15 +182,44 @@
         Shared.showToast('Unlocked Ad-Free using 1 Coin!', 'success');
     }
 
+    function renderSponsorLinksButtons(linksListEl, adLinks) {
+        if (!linksListEl) return;
+        linksListEl.innerHTML = '';
+
+        if (adLinks.length === 0) {
+            linksListEl.classList.add('hidden');
+            return;
+        }
+
+        linksListEl.classList.remove('hidden');
+        adLinks.forEach((url, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-open-sponsor-url', url);
+            btn.className = 'glass-btn glass-btn-tint-blue w-full py-1.5 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1.5';
+            const label = adLinks.length === 1
+                ? 'Visit Sponsor Link'
+                : `Visit Sponsor Link #${idx + 1}`;
+            btn.innerHTML = `
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                <span>${label}</span>
+            `;
+            linksListEl.appendChild(btn);
+        });
+    }
+
     function renderUnlockStep() {
         if (!activeUnlockSession || activeUnlockSession.totalSteps === 0) return;
 
         const { linkObj, ads, currentStep, totalSteps } = activeUnlockSession;
         const ad = ads[currentStep - 1] || {
             title: `Sponsor Offer #${currentStep}`,
-            link: '',
-            code: ''
+            links: ['', '', ''],
+            timerSeconds: Shared.DEFAULT_TIMER_SECONDS
         };
+
+        const adLinks = Shared.getAdActiveLinks(ad);
+        const stepSeconds = Math.max(1, parseInt(ad.timerSeconds, 10) || Shared.DEFAULT_TIMER_SECONDS);
 
         const stepCard = document.getElementById('unlock-step-card');
         if (stepCard) stepCard.classList.remove('hidden');
@@ -181,34 +227,21 @@
         document.getElementById('unlock-code-badge').textContent = linkObj.code;
         document.getElementById('unlock-step-counter').textContent = `Step ${currentStep} / ${totalSteps}`;
         document.getElementById('unlock-step-title').textContent = `Sponsor Ad Step ${currentStep}`;
-        document.getElementById('ad-step-tag').textContent = `Ad #${currentStep}`;
+        document.getElementById('ad-step-tag').textContent = `Ad #${currentStep} • ${stepSeconds}s`;
         document.getElementById('sponsor-ad-title').textContent = (ad.title || '').trim() || `Sponsor Offer #${currentStep}`;
-
-        const hasLink = (ad.link || '').trim() !== '';
-        const hasCode = (ad.code || '').trim() !== '';
 
         const descEl = document.getElementById('sponsor-ad-desc');
         if (descEl) {
-            if (hasLink) {
-                descEl.textContent = ad.link;
-            } else if (hasCode) {
-                descEl.textContent = 'Enter the ad verification code below to proceed.';
+            if (adLinks.length === 1) {
+                descEl.textContent = adLinks[0];
+            } else if (adLinks.length > 1) {
+                descEl.textContent = `${adLinks.length} sponsor links share this ${stepSeconds}s timer.`;
             } else {
                 descEl.textContent = 'Wait for the timer to proceed.';
             }
         }
 
-        const visitBtn = document.getElementById('btn-visit-sponsor');
-        if (visitBtn) {
-            visitBtn.classList.toggle('hidden', !hasLink);
-        }
-
-        const adCodeWrap = document.getElementById('unlock-ad-code-wrap');
-        const adCodeInput = document.getElementById('unlock-ad-code-input');
-        if (adCodeWrap && adCodeInput) {
-            adCodeInput.value = '';
-            adCodeWrap.classList.toggle('hidden', !hasCode);
-        }
+        renderSponsorLinksButtons(document.getElementById('sponsor-links-list'), adLinks);
 
         document.getElementById('unlock-step-progress').style.width = `${(currentStep / totalSteps) * 100}%`;
 
@@ -216,7 +249,7 @@
         const timerBadge = document.getElementById('unlock-timer-badge');
 
         if (unlockTimerInterval) clearInterval(unlockTimerInterval);
-        activeUnlockSession.secondsLeft = 5;
+        activeUnlockSession.secondsLeft = stepSeconds;
 
         nextBtn.disabled = true;
         nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
@@ -244,32 +277,8 @@
         }, 1000);
     }
 
-    function openCurrentSponsorAd() {
-        if (!activeUnlockSession) return;
-        const ad = activeUnlockSession.ads[activeUnlockSession.currentStep - 1];
-        if (ad && Shared.openExternalUrl(ad.link)) {
-            return;
-        }
-        Shared.showToast('Sponsor ad viewed!', 'info');
-    }
-
     function handleNextUnlockStep() {
         if (!activeUnlockSession) return;
-
-        const currentAd = activeUnlockSession.ads[activeUnlockSession.currentStep - 1];
-        const expectedCode = currentAd && currentAd.code ? currentAd.code.trim().toUpperCase() : '';
-        if (expectedCode) {
-            const adCodeInput = document.getElementById('unlock-ad-code-input');
-            const enteredCode = adCodeInput ? adCodeInput.value.trim().toUpperCase() : '';
-            if (!enteredCode) {
-                Shared.showToast('Please enter the ad verify code', 'error');
-                return;
-            }
-            if (enteredCode !== expectedCode) {
-                Shared.showToast('Incorrect ad verify code!', 'error');
-                return;
-            }
-        }
 
         if (activeUnlockSession.currentStep < activeUnlockSession.totalSteps) {
             activeUnlockSession.currentStep += 1;
@@ -343,7 +352,7 @@
         if (appState.tasks.length === 0) {
             container.innerHTML = `
                 <div class="glass-card rounded-xl p-3 text-center text-xs font-bold text-slate-500">
-                    No Star Tasks available right now.
+                    No Star Tasks added yet. Check back soon!
                 </div>
             `;
             return;
@@ -460,7 +469,7 @@
         const openCoinTasksBtn = document.getElementById('btn-open-coin-tasks');
         const tasksBackBtn = document.getElementById('btn-tasks-back');
         const cancelUnlockBtn = document.getElementById('btn-cancel-unlock');
-        const visitSponsorBtn = document.getElementById('btn-visit-sponsor');
+        const sponsorLinksList = document.getElementById('sponsor-links-list');
         const nextStepBtn = document.getElementById('next-step-btn');
         const copyUnlockedBtn = document.getElementById('btn-copy-unlocked');
         const openUnlockedBtn = document.getElementById('btn-open-unlocked');
@@ -492,7 +501,18 @@
 
         if (tasksBackBtn) tasksBackBtn.addEventListener('click', () => switchView('home'));
         if (cancelUnlockBtn) cancelUnlockBtn.addEventListener('click', cancelUnlockSession);
-        if (visitSponsorBtn) visitSponsorBtn.addEventListener('click', openCurrentSponsorAd);
+
+        if (sponsorLinksList) {
+            sponsorLinksList.addEventListener('click', (event) => {
+                const btn = event.target.closest('[data-open-sponsor-url]');
+                if (!btn) return;
+                const url = btn.getAttribute('data-open-sponsor-url');
+                if (!Shared.openExternalUrl(url)) {
+                    Shared.showToast('Sponsor ad viewed!', 'info');
+                }
+            });
+        }
+
         if (nextStepBtn) nextStepBtn.addEventListener('click', handleNextUnlockStep);
         if (copyUnlockedBtn) copyUnlockedBtn.addEventListener('click', copyUnlockedUrl);
         if (openUnlockedBtn) openUnlockedBtn.addEventListener('click', openUnlockedUrl);
