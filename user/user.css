@@ -11,11 +11,3 @@
 .user-tasks-banner:active {
     transform: scale(0.985);
 }
-
-.mcq-option-btn {
-    transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-}
-
-.mcq-option-btn.is-selected {
-    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.78), 0 6px 14px -4px rgba(22, 163, 74, 0.35);
-}

@@ -14,25 +14,21 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- Firebase SDK (Compat for HTTPS, localhost, and file://) -->
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
     <!-- Shared & Admin Styles -->
-    <link rel="stylesheet" href="../shared/shared.css?v=20261209h">
-    <link rel="stylesheet" href="admin.css?v=20261209h">
+    <link rel="stylesheet" href="../shared/shared.css?v=20261209k">
+    <link rel="stylesheet" href="admin.css?v=20261209k">
 </head>
-<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center m-0 p-0">
+<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-white m-0 p-0">
 
-    <!-- Telegram Mini App 9:16 Portrait Admin Shell (Unified Orange Glass Edition) -->
+    <!-- Telegram Mini App 9:16 Portrait Admin Shell (White Page Background) -->
     <div id="admin-shell" class="tma-9-16-frame glass-shell flex flex-col overflow-hidden relative rounded-none">
-
-        <!-- Soft Orange Ambient Background Orbs -->
-        <div class="pointer-events-none absolute -top-14 -left-14 w-52 h-52 bg-gradient-to-br from-orange-400/35 via-amber-300/25 to-white/40 blur-2xl animate-orb"></div>
-        <div class="pointer-events-none absolute top-1/2 -right-16 w-56 h-56 bg-gradient-to-tr from-amber-300/30 via-orange-200/20 to-white/40 blur-2xl animate-orb orb-delay-mid"></div>
-        <div class="pointer-events-none absolute -bottom-14 left-8 w-52 h-52 bg-gradient-to-tr from-orange-500/25 via-yellow-200/20 to-white/40 blur-2xl animate-orb orb-delay-late"></div>
 
         <!-- Static Top Header -->
         <header id="admin-header" class="glass-bar border-b px-3 py-2 flex items-center justify-between shrink-0 z-20">
-            <button type="button" id="admin-brand-home-btn" class="flex items-center gap-2 text-left group">
+            <div class="flex items-center gap-2 text-left">
                 <!-- 3D Orange Brand Logo -->
                 <div class="w-9 h-9 logo-3d bg-gradient-to-br from-amber-400 via-orange-500 to-orange-800 flex items-center justify-center shrink-0">
                     <svg viewBox="0 0 40 40" class="w-6 h-6 drop-shadow-[0_3px_3px_rgba(124,45,18,0.45)]" fill="none">
@@ -52,7 +48,7 @@
                     <h1 class="text-xs font-black tracking-tight text-slate-900 leading-none">LinkOpener</h1>
                     <span class="text-[8px] font-extrabold text-orange-600 uppercase tracking-wider block mt-0.5">Admin Panel</span>
                 </div>
-            </button>
+            </div>
 
             <div class="flex items-center gap-1.5">
                 <div class="glass-card px-2.5 py-1 rounded-xl flex items-center gap-1.5 text-[11px] font-extrabold">
@@ -63,14 +59,9 @@
                     <span class="text-slate-300">|</span>
                     <span class="flex items-center gap-1 text-orange-600">
                         <i class="fa-solid fa-coins text-amber-500 text-[10px]"></i>
-                        <span id="header-coins-count">1</span>
+                        <span id="header-coins-count">0</span>
                     </span>
                 </div>
-
-                <button type="button" id="btn-go-user-panel" title="Return to Home" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold flex items-center gap-1 shrink-0">
-                    <i class="fa-solid fa-house text-[10px]"></i>
-                    <span>Home</span>
-                </button>
             </div>
         </header>
 
@@ -113,6 +104,15 @@
 
                 <!-- Admin Authenticated Workspace (No Top Banner) -->
                 <div id="admin-workspace" class="hidden space-y-2.5">
+
+                    <!-- Firebase RTDB Global Sync Warning Banner (Hidden when Live) -->
+                    <div id="admin-firebase-notice" class="hidden glass-card rounded-2xl p-2.5 border border-red-300/80 bg-red-50/90 text-[10px] font-bold text-red-800 space-y-1">
+                        <div class="flex items-center gap-1.5 font-extrabold">
+                            <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+                            <span id="admin-firebase-notice-title">Firebase Global Sync Blocked</span>
+                        </div>
+                        <p id="admin-firebase-notice-desc" class="text-[10px] leading-snug text-red-700"></p>
+                    </div>
 
                     <!-- Tab 1: Star Tasks & Banner Manager -->
                     <div id="admin-tab-tasks" class="space-y-2.5">
@@ -175,7 +175,44 @@
                         </div>
                     </div>
 
-                    <!-- Tab 2: Links Manager (URL + Flexible Code + Eye Open Count + Edit/Delete) -->
+                    <!-- Tab 2: Audio Tasks Manager (URL + Code Only — No Title) -->
+                    <div id="admin-tab-audio" class="hidden space-y-2.5">
+                        <div class="glass-card rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-headphones text-orange-600"></i>
+                                    <span id="audio-form-heading">Add Audio Task (Steps 2-4)</span>
+                                </h3>
+                                <span id="firebase-status-audio" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">Cloud DB</span>
+                            </div>
+                            <input type="url" id="new-audio-url" placeholder="Audio Link URL (https://...)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <div class="flex gap-1.5">
+                                <input type="text" id="new-audio-code" placeholder="Audio Verify Code" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                                <button type="button" id="btn-gen-audio-code" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-2.5 rounded-xl text-[11px] font-extrabold">
+                                    Generate
+                                </button>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <button type="button" id="btn-add-audio-task" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
+                                    Add Audio Task
+                                </button>
+                                <button type="button" id="btn-cancel-edit-audio" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="glass-card rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-[11px] font-extrabold text-slate-900">Saved Audio Tasks</h4>
+                                <span id="admin-audio-count" class="glass-pill-orange text-[10px] font-extrabold px-2 py-0.5 rounded-lg">0</span>
+                            </div>
+                            <div id="admin-audio-list" class="space-y-1.5"></div>
+                            <div id="admin-audio-pagination" class="flex items-center justify-between"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Links Manager (URL + Flexible Code + Eye Open Count + Edit/Delete) -->
                     <div id="admin-tab-links" class="hidden space-y-2.5">
                         <div class="glass-card rounded-2xl p-3 space-y-2">
                             <div class="flex items-center justify-between gap-2">
@@ -183,7 +220,7 @@
                                     <i class="fa-solid fa-link text-orange-600"></i>
                                     <span id="link-form-heading">Add Protected Link</span>
                                 </h3>
-                                <span class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">5 MCQ Steps</span>
+                                <span id="firebase-status-links" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">Cloud DB</span>
                             </div>
                             <input type="url" id="new-link-url" placeholder="Destination Link URL (https://...)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
                             <div class="flex gap-1.5">
@@ -224,12 +261,16 @@
 
         </main>
 
-        <!-- Static Bottom Admin Menu Bar (3 Green Glass Menu Tabs) -->
+        <!-- Static Bottom Admin Menu Bar (4 Green Glass Menu Tabs) -->
         <nav id="admin-bottom-nav" class="hidden glass-bar border-t px-2.5 py-1.5 shrink-0 z-20">
-            <div class="grid grid-cols-3 gap-1.5">
+            <div class="grid grid-cols-4 gap-1.5">
                 <button type="button" id="nav-admin-tasks" class="glass-btn glass-btn-green py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
                     <i class="fa-solid fa-star text-[11px]"></i>
                     <span>Star Tasks</span>
+                </button>
+                <button type="button" id="nav-admin-audio" class="glass-btn glass-btn-tint-green py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
+                    <i class="fa-solid fa-headphones text-[11px]"></i>
+                    <span>Audio</span>
                 </button>
                 <button type="button" id="nav-admin-links" class="glass-btn glass-btn-tint-green py-1.5 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[9px] font-extrabold">
                     <i class="fa-solid fa-link text-[11px]"></i>
@@ -252,7 +293,7 @@
 
     </div>
 
-    <script src="../shared/shared.js?v=20261209h"></script>
-    <script src="admin.js?v=20261209h"></script>
+    <script src="../shared/shared.js?v=20261209k"></script>
+    <script src="admin.js?v=20261209k"></script>
 </body>
 </html>

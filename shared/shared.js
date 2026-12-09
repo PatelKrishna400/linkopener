@@ -19,18 +19,6 @@
         measurementId: 'G-1CXYZBBDXC'
     };
 
-    const AD_LINKS_POOL = [
-        'https://uplcm.com/4/12169313',
-        'https://uplcm.com/4/12169338',
-        'https://uplcm.com/4/12169321',
-        'https://uplcm.com/4/12169324',
-        'https://uplcm.com/4/12169336',
-        'https://uplcm.com/4/11834220',
-        'https://uplcm.com/4/12169323',
-        'https://uplcm.com/4/11616083',
-        'https://uplcm.com/4/12169326'
-    ];
-
     const DEFAULT_STAR_BANNER = {
         badge: '+50 Stars / Task',
         title: 'Star Earning Tasks',
@@ -42,12 +30,13 @@
     const DEFAULT_ADMIN_DATA = {
         starBanner: { ...DEFAULT_STAR_BANNER },
         links: [],
-        tasks: []
+        tasks: [],
+        audioTasks: []
     };
 
     const DEFAULT_USER_PROGRESS = {
         stars: 0,
-        coins: 1,
+        coins: 0,
         milestoneOpens: 0,
         adWatchedTaskIds: [],
         completedTaskIds: []
@@ -55,6 +44,8 @@
 
     let firebaseDb = null;
     let firebaseReady = false;
+    let firebaseAuthPromise = null;
+    let telegramBackHandler = null;
     let toastTimeout = null;
     let fixedLayoutInitialized = false;
     let fixedViewportWidth = 0;
@@ -73,6 +64,68 @@
         return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || Boolean(el.isContentEditable);
     }
 
+    function isPhoneHorizontal() {
+        const w = global.innerWidth || 0;
+        const h = global.innerHeight || 0;
+        if (!w || !h) return false;
+
+        // Avoid mistaking mobile soft keyboard height shrink in portrait for landscape rotation
+        const widthChanged = Math.abs(w - fixedViewportWidth) > 2;
+        if (!widthChanged && isTextInputFocused() && h < fixedViewportHeight) {
+            return false;
+        }
+
+        if (w <= h) return false;
+
+        const hasTouch = ('ontouchstart' in global)
+            || (global.navigator && global.navigator.maxTouchPoints > 0)
+            || (global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+        const uaMobile = global.navigator
+            && /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(global.navigator.userAgent || '');
+        const tgMobile = global.Telegram && global.Telegram.WebApp
+            && /^(android|ios)$/i.test(global.Telegram.WebApp.platform || '');
+        const mobileShortSide = Math.min(w, h) <= 600;
+
+        return hasTouch || uaMobile || tgMobile || mobileShortSide;
+    }
+
+    function ensureRotateOverlay() {
+        const doc = global.document;
+        if (!doc || !doc.body) return null;
+        let overlay = doc.getElementById('rotate-landscape-overlay');
+        if (!overlay) {
+            overlay = doc.createElement('div');
+            overlay.id = 'rotate-landscape-overlay';
+            overlay.className = 'rotate-lock-backdrop hidden';
+            overlay.innerHTML = `
+                <div class="rotate-lock-16-9">
+                    <div class="w-12 h-12 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-400">
+                        <i class="fa-solid fa-mobile-screen-button text-2xl animate-rotate-phone"></i>
+                    </div>
+                    <div style="font-size:15px;font-weight:900;letter-spacing:-0.01em;color:#ffffff;">Rotate Phone Vertically</div>
+                    <div style="font-size:11px;font-weight:600;color:#d4d4d8;max-width:320px;line-height:1.4;">
+                        Horizontal mode (16:9) is active. This mobile-only app works vertically — rotate your phone upright to close this screen.
+                    </div>
+                    <span style="font-size:10px;font-weight:800;padding:4px 10px;border-radius:9999px;background:rgba(249,115,22,0.18);border:1px solid rgba(251,146,60,0.45);color:#fdba74;">
+                        16:9 Rotated Screen • Mobile Only
+                    </span>
+                </div>
+            `;
+            doc.body.appendChild(overlay);
+        }
+        return overlay;
+    }
+
+    function syncRotateOrientationOverlay() {
+        const overlay = ensureRotateOverlay();
+        if (!overlay) return;
+        if (isPhoneHorizontal()) {
+            overlay.classList.remove('hidden');
+        } else {
+            overlay.classList.add('hidden');
+        }
+    }
+
     function initFixedViewportLayout() {
         if (fixedLayoutInitialized) return;
         fixedLayoutInitialized = true;
@@ -80,6 +133,12 @@
         fixedViewportWidth = global.innerWidth || 0;
         fixedViewportHeight = global.innerHeight || 0;
         applyFixedViewportVars(fixedViewportWidth, fixedViewportHeight);
+
+        if (global.document && global.document.readyState === 'loading') {
+            global.document.addEventListener('DOMContentLoaded', syncRotateOrientationOverlay);
+        } else {
+            syncRotateOrientationOverlay();
+        }
 
         global.addEventListener('resize', () => {
             const nextWidth = global.innerWidth || 0;
@@ -94,6 +153,7 @@
             fixedViewportWidth = nextWidth;
             fixedViewportHeight = nextHeight;
             applyFixedViewportVars(fixedViewportWidth, fixedViewportHeight);
+            syncRotateOrientationOverlay();
         });
 
         global.addEventListener('orientationchange', () => {
@@ -101,8 +161,24 @@
                 fixedViewportWidth = global.innerWidth || 0;
                 fixedViewportHeight = global.innerHeight || 0;
                 applyFixedViewportVars(fixedViewportWidth, fixedViewportHeight);
+                syncRotateOrientationOverlay();
             }, 180);
         });
+
+        if (global.matchMedia) {
+            const mql = global.matchMedia('(orientation: landscape)');
+            const onOrientationMedia = () => {
+                fixedViewportWidth = global.innerWidth || 0;
+                fixedViewportHeight = global.innerHeight || 0;
+                applyFixedViewportVars(fixedViewportWidth, fixedViewportHeight);
+                syncRotateOrientationOverlay();
+            };
+            if (typeof mql.addEventListener === 'function') {
+                mql.addEventListener('change', onOrientationMedia);
+            } else if (typeof mql.addListener === 'function') {
+                mql.addListener(onOrientationMedia);
+            }
+        }
 
         global.addEventListener('scroll', () => {
             if (global.scrollX !== 0 || global.scrollY !== 0) {
@@ -150,14 +226,79 @@
         }
     }
 
+    async function ensureFirebaseAuth() {
+        initFirebase();
+        if (!firebaseAuthPromise) {
+            firebaseAuthPromise = (async () => {
+                try {
+                    if (global.firebase && typeof global.firebase.auth === 'function') {
+                        const auth = global.firebase.auth();
+                        if (!auth.currentUser && typeof auth.signInAnonymously === 'function') {
+                            await auth.signInAnonymously();
+                        }
+                        return auth.currentUser || null;
+                    }
+                } catch (err) {
+                    console.warn('Firebase anonymous auth skipped:', err && err.message ? err.message : err);
+                }
+                return null;
+            })();
+        }
+        return firebaseAuthPromise;
+    }
+
+    function isTelegramMiniApp() {
+        try {
+            const tg = global.Telegram && global.Telegram.WebApp;
+            return Boolean(tg && ((tg.platform && tg.platform !== 'unknown') || tg.initData));
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function setTelegramBackButton(visible, onBack) {
+        try {
+            const tg = global.Telegram && global.Telegram.WebApp;
+            const backBtn = tg && tg.BackButton;
+            if (!backBtn) return;
+
+            if (telegramBackHandler && typeof backBtn.offClick === 'function') {
+                backBtn.offClick(telegramBackHandler);
+            }
+            telegramBackHandler = typeof onBack === 'function' ? onBack : null;
+
+            if (visible && telegramBackHandler) {
+                if (typeof backBtn.onClick === 'function') backBtn.onClick(telegramBackHandler);
+                if (typeof backBtn.show === 'function') backBtn.show();
+            } else if (typeof backBtn.hide === 'function') {
+                backBtn.hide();
+            }
+        } catch (err) {
+            // ignore outside Telegram
+        }
+    }
+
     function initTelegramWebApp() {
         initFixedViewportLayout();
         try {
-            if (global.Telegram && global.Telegram.WebApp) {
-                global.Telegram.WebApp.ready();
-                global.Telegram.WebApp.expand();
-                if (typeof global.Telegram.WebApp.disableVerticalSwipes === 'function') {
-                    global.Telegram.WebApp.disableVerticalSwipes();
+            const tg = global.Telegram && global.Telegram.WebApp;
+            if (tg) {
+                if (typeof tg.ready === 'function') tg.ready();
+                if (typeof tg.expand === 'function') tg.expand();
+                if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#ffffff');
+                if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#ffffff');
+                if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+
+                if (typeof tg.onEvent === 'function') {
+                    tg.onEvent('viewportChanged', () => {
+                        const stableH = tg.viewportStableHeight || global.innerHeight || 0;
+                        const w = global.innerWidth || 0;
+                        if (isTextInputFocused() && stableH < fixedViewportHeight) return;
+                        fixedViewportWidth = w;
+                        fixedViewportHeight = stableH;
+                        applyFixedViewportVars(w, stableH);
+                        syncRotateOrientationOverlay();
+                    });
                 }
             }
         } catch (err) {
@@ -333,6 +474,21 @@
         };
     }
 
+    function normalizeAudioTask(raw, fallbackKey) {
+        if (!raw || typeof raw !== 'object') return null;
+        const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
+        const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+        const code = typeof raw.code === 'string' ? raw.code.trim() : '';
+        if (!id || !url || !code) return null;
+        return {
+            id,
+            url,
+            code,
+            createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
+            updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
+        };
+    }
+
     function mapObjectOrArray(collection, normalizer) {
         if (!collection) return [];
         const entries = Array.isArray(collection)
@@ -356,7 +512,8 @@
         return {
             starBanner: normalizeStarBanner(raw.starBanner),
             links: mapObjectOrArray(raw.links, normalizeLink),
-            tasks: mapObjectOrArray(raw.tasks, normalizeTask)
+            tasks: mapObjectOrArray(raw.tasks, normalizeTask),
+            audioTasks: mapObjectOrArray(raw.audioTasks, normalizeAudioTask)
         };
     }
 
@@ -385,9 +542,9 @@
             return { ...DEFAULT_USER_PROGRESS, adWatchedTaskIds: [], completedTaskIds: [] };
         }
         return {
-            stars: typeof raw.stars === 'number' && !Number.isNaN(raw.stars) ? raw.stars : 0,
-            coins: typeof raw.coins === 'number' && !Number.isNaN(raw.coins) ? raw.coins : 1,
-            milestoneOpens: typeof raw.milestoneOpens === 'number' && !Number.isNaN(raw.milestoneOpens) ? raw.milestoneOpens : 0,
+            stars: typeof raw.stars === 'number' && !Number.isNaN(raw.stars) && raw.stars >= 0 ? raw.stars : 0,
+            coins: typeof raw.coins === 'number' && !Number.isNaN(raw.coins) && raw.coins >= 0 ? raw.coins : 0,
+            milestoneOpens: typeof raw.milestoneOpens === 'number' && !Number.isNaN(raw.milestoneOpens) && raw.milestoneOpens >= 0 ? raw.milestoneOpens : 0,
             adWatchedTaskIds: Array.isArray(raw.adWatchedTaskIds) ? raw.adWatchedTaskIds : [],
             completedTaskIds: Array.isArray(raw.completedTaskIds) ? raw.completedTaskIds : []
         };
@@ -453,7 +610,8 @@
         const stateSnapshot = {
             starBanner: cached.starBanner,
             links: cached.links,
-            tasks: cached.tasks
+            tasks: cached.tasks,
+            audioTasks: cached.audioTasks
         };
         let initialEmitted = false;
 
@@ -465,6 +623,7 @@
 
         const linksRef = db.ref('linkopener/links');
         const tasksRef = db.ref('linkopener/tasks');
+        const audioTasksRef = db.ref('linkopener/audioTasks');
         const bannerRef = db.ref('linkopener/starBanner');
 
         const onLinks = snap => {
@@ -473,6 +632,10 @@
         };
         const onTasks = snap => {
             stateSnapshot.tasks = mapObjectOrArray(snap.val() || {}, normalizeTask);
+            emit();
+        };
+        const onAudioTasks = snap => {
+            stateSnapshot.audioTasks = mapObjectOrArray(snap.val() || {}, normalizeAudioTask);
             emit();
         };
         const onBanner = snap => {
@@ -488,18 +651,26 @@
             if (typeof onError === 'function') onError(err);
         };
 
-        linksRef.on('value', onLinks, errorHandler);
-        tasksRef.on('value', onTasks, errorHandler);
-        bannerRef.on('value', onBanner, errorHandler);
+        let unsubscribed = false;
+        ensureFirebaseAuth().finally(() => {
+            if (unsubscribed) return;
+            linksRef.on('value', onLinks, errorHandler);
+            tasksRef.on('value', onTasks, errorHandler);
+            audioTasksRef.on('value', onAudioTasks, errorHandler);
+            bannerRef.on('value', onBanner, errorHandler);
+        });
 
         return function unsubscribe() {
+            unsubscribed = true;
             linksRef.off('value', onLinks);
             tasksRef.off('value', onTasks);
+            audioTasksRef.off('value', onAudioTasks);
             bannerRef.off('value', onBanner);
         };
     }
 
     async function saveLinkToFirebase(linkObj, isUpdate = false) {
+        await ensureFirebaseAuth();
         const db = initFirebase();
         const payload = {
             id: linkObj.id,
@@ -525,6 +696,7 @@
     }
 
     async function deleteLinkFromFirebase(linkId) {
+        await ensureFirebaseAuth();
         const db = initFirebase();
         if (db) {
             await db.ref(`linkopener/links/${linkId}`).remove();
@@ -540,6 +712,7 @@
             saveAdminDataLocal(local);
         }
 
+        await ensureFirebaseAuth();
         const db = initFirebase();
         if (db) {
             try {
@@ -550,42 +723,58 @@
         }
     }
 
-    async function saveTaskToFirebase(taskObj) {
+    async function saveTaskNodeToFirebase(nodeName, taskObj) {
+        await ensureFirebaseAuth();
         const db = initFirebase();
         const payload = {
             id: taskObj.id,
-            title: taskObj.title,
             url: taskObj.url,
             code: taskObj.code,
             createdAt: taskObj.createdAt || Date.now(),
             updatedAt: Date.now()
         };
+        if (typeof taskObj.title === 'string' && taskObj.title.trim()) {
+            payload.title = taskObj.title.trim();
+        }
 
         if (db) {
-            await db.ref(`linkopener/tasks/${payload.id}`).set(payload);
+            await db.ref(`linkopener/${nodeName}/${payload.id}`).set(payload);
         }
         return payload;
     }
 
-    async function deleteTaskFromFirebase(taskId) {
+    async function deleteTaskNodeFromFirebase(nodeName, taskId) {
+        await ensureFirebaseAuth();
         const db = initFirebase();
         if (db) {
-            await db.ref(`linkopener/tasks/${taskId}`).remove();
+            await db.ref(`linkopener/${nodeName}/${taskId}`).remove();
         }
     }
 
+    function saveTaskToFirebase(taskObj) {
+        return saveTaskNodeToFirebase('tasks', taskObj);
+    }
+
+    function deleteTaskFromFirebase(taskId) {
+        return deleteTaskNodeFromFirebase('tasks', taskId);
+    }
+
+    function saveAudioTaskToFirebase(audioTaskObj) {
+        return saveTaskNodeToFirebase('audioTasks', audioTaskObj);
+    }
+
+    function deleteAudioTaskFromFirebase(audioTaskId) {
+        return deleteTaskNodeFromFirebase('audioTasks', audioTaskId);
+    }
+
     async function saveStarBannerToFirebase(bannerObj) {
+        await ensureFirebaseAuth();
         const normalized = normalizeStarBanner(bannerObj);
         const db = initFirebase();
         if (db) {
             await db.ref('linkopener/starBanner').set(normalized);
         }
         return normalized;
-    }
-
-    function getRandomAdLink() {
-        const idx = Math.floor(Math.random() * AD_LINKS_POOL.length);
-        return AD_LINKS_POOL[idx];
     }
 
     function triggerRewardedAd(onReward) {
@@ -703,10 +892,11 @@
         STORAGE_KEY,
         USER_PROGRESS_KEY,
         ITEMS_PER_PAGE,
-        AD_LINKS_POOL,
         DEFAULT_STAR_BANNER,
         initFirebase,
         initTelegramWebApp,
+        isTelegramMiniApp,
+        setTelegramBackButton,
         verifyAdminCredentials,
         isAdminSessionActive,
         setAdminSessionActive,
@@ -723,8 +913,9 @@
         incrementLinkOpenCount,
         saveTaskToFirebase,
         deleteTaskFromFirebase,
+        saveAudioTaskToFirebase,
+        deleteAudioTaskFromFirebase,
         saveStarBannerToFirebase,
-        getRandomAdLink,
         triggerRewardedAd,
         escapeHtml,
         showToast,

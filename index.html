@@ -11,18 +11,15 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Google Fonts: Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Telegram Mini App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- Shared Glassmorphism Orange & Green Styles -->
-    <link rel="stylesheet" href="shared/shared.css?v=20261209h">
+    <link rel="stylesheet" href="shared/shared.css?v=20261209k">
 </head>
-<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-black m-0 p-0">
+<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-white m-0 p-0">
 
-    <!-- Telegram Mini App 9:16 Portrait Entry Launcher -->
+    <!-- Telegram Mini App 9:16 Portrait Entry Launcher (White Page Background) -->
     <div class="tma-9-16-frame glass-shell flex flex-col items-center justify-center p-4 relative overflow-hidden rounded-none">
-
-        <!-- Soft Orange Ambient Orbs -->
-        <div class="pointer-events-none absolute -top-14 -left-14 w-52 h-52 bg-gradient-to-br from-orange-400/35 via-amber-300/25 to-white/40 blur-2xl animate-orb"></div>
-        <div class="pointer-events-none absolute top-1/2 -right-16 w-56 h-56 bg-gradient-to-tr from-amber-300/30 via-orange-200/20 to-white/40 blur-2xl animate-orb orb-delay-mid"></div>
-        <div class="pointer-events-none absolute -bottom-14 left-8 w-52 h-52 bg-gradient-to-tr from-orange-500/25 via-yellow-200/20 to-white/40 blur-2xl animate-orb orb-delay-late"></div>
 
         <div class="glass-card rounded-2xl p-4 w-full max-w-xs text-center space-y-3 z-10 animate-view">
             <!-- 3D Orange Brand Logo -->
@@ -60,5 +57,11 @@
 
     </div>
 
+    <script src="shared/shared.js?v=20261209k"></script>
+    <script>
+        if (window.LinkOpenerShared) {
+            window.LinkOpenerShared.initTelegramWebApp();
+        }
+    </script>
 </body>
 </html>

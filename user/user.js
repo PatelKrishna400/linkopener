@@ -7,7 +7,7 @@
     Shared.initTelegramWebApp();
     Shared.initFirebase();
 
-    const TOTAL_STEPS = 5;
+    const TOTAL_STEPS = 4;
 
     let adminData = Shared.loadAdminDataLocal();
     let userProgress = Shared.loadUserProgress();
@@ -68,15 +68,18 @@
         if (viewName === 'home') {
             const homeEl = document.getElementById('view-home');
             if (homeEl) homeEl.classList.remove('hidden');
+            Shared.setTelegramBackButton(false, null);
             updateBalancesUI();
         } else if (viewName === 'coin-tasks') {
             const tasksEl = document.getElementById('view-coin-tasks');
             if (tasksEl) tasksEl.classList.remove('hidden');
+            Shared.setTelegramBackButton(true, () => switchView('home'));
             updateBalancesUI();
             renderUserTasks();
         } else if (viewName === 'unlock') {
             const unlockEl = document.getElementById('view-unlock');
             if (unlockEl) unlockEl.classList.remove('hidden');
+            Shared.setTelegramBackButton(true, cancelUnlockSession);
         }
     }
 
@@ -103,7 +106,6 @@
         return adminData.links.find(l => (l.code || '').trim().toLowerCase() === clean) || null;
     }
 
-    // Random 14-Character Maths MCQ Generator (5 x 2-digit numbers + 4 ops: +, -, *, /)
     function shuffleArray(arr) {
         const copy = arr.slice();
         for (let i = copy.length - 1; i > 0; i--) {
@@ -115,99 +117,17 @@
         return copy;
     }
 
-    function evaluateMathParts(nums, ops) {
-        const values = [nums[0]];
-        const addOps = [];
-
-        for (let i = 0; i < ops.length; i++) {
-            const op = ops[i];
-            const nextVal = nums[i + 1];
-            if (op === '*') {
-                values[values.length - 1] = values[values.length - 1] * nextVal;
-            } else if (op === '/') {
-                values[values.length - 1] = values[values.length - 1] / nextVal;
-            } else {
-                addOps.push(op);
-                values.push(nextVal);
+    function pickRandomAudioTasks(pool, count) {
+        const list = Array.isArray(pool) ? pool : [];
+        if (list.length === 0) return [];
+        const selected = [];
+        while (selected.length < count) {
+            const batch = shuffleArray(list);
+            for (let i = 0; i < batch.length && selected.length < count; i++) {
+                selected.push(batch[i]);
             }
         }
-
-        let total = values[0];
-        for (let j = 0; j < addOps.length; j++) {
-            total = addOps[j] === '+' ? total + values[j + 1] : total - values[j + 1];
-        }
-        return total;
-    }
-
-    function formatMathAnswer(val) {
-        const rounded = Math.round(val * 100) / 100;
-        if (Object.is(rounded, -0)) return '0';
-        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-    }
-
-    function generateMathMcqQuestion() {
-        const ops = shuffleArray(['+', '-', '*', '/']);
-        const nums = [];
-        for (let i = 0; i < 5; i++) {
-            const prevOp = i > 0 ? ops[i - 1] : null;
-            const min = prevOp === '/' ? 2 : 1;
-            const val = min + Math.floor(Math.random() * (99 - min + 1));
-            nums.push(val);
-        }
-
-        const parts = nums.map(n => String(n).padStart(2, '0'));
-        const expr = `${parts[0]}${ops[0]}${parts[1]}${ops[1]}${parts[2]}${ops[2]}${parts[3]}${ops[3]}${parts[4]}`;
-        const rawAnswer = evaluateMathParts(nums, ops);
-        const roundedCorrect = Math.round(rawAnswer * 100) / 100;
-        const correctLabel = formatMathAnswer(roundedCorrect);
-        const isInt = Number.isInteger(roundedCorrect);
-
-        const offsets = isInt
-            ? shuffleArray([-3, -2, -1, 1, 2, 3, -5, 5, -4, 4, -7, 7])
-            : shuffleArray([-1.5, -0.75, -0.35, 0.35, 0.75, 1.5, -2.25, 2.25, -1.1, 1.1, -0.5, 0.5]);
-
-        const usedLabels = new Set([correctLabel]);
-        const options = [{
-            label: correctLabel,
-            isCorrect: true,
-            adUrl: Shared.getRandomAdLink()
-        }];
-
-        for (let i = 0; i < offsets.length && options.length < 4; i++) {
-            const candidateVal = roundedCorrect + offsets[i];
-            const candidateLabel = isInt
-                ? String(Math.round(candidateVal))
-                : formatMathAnswer(candidateVal);
-            if (!usedLabels.has(candidateLabel)) {
-                usedLabels.add(candidateLabel);
-                options.push({
-                    label: candidateLabel,
-                    isCorrect: false,
-                    adUrl: Shared.getRandomAdLink()
-                });
-            }
-        }
-
-        let fallbackOffset = 1;
-        while (options.length < 4) {
-            const candidateLabel = isInt
-                ? String(roundedCorrect + fallbackOffset)
-                : formatMathAnswer(roundedCorrect + fallbackOffset * 0.45);
-            if (!usedLabels.has(candidateLabel)) {
-                usedLabels.add(candidateLabel);
-                options.push({
-                    label: candidateLabel,
-                    isCorrect: false,
-                    adUrl: Shared.getRandomAdLink()
-                });
-            }
-            fallbackOffset += 1;
-        }
-
-        return {
-            expr,
-            options: shuffleArray(options)
-        };
+        return selected;
     }
 
     function startNormalUnlock() {
@@ -222,6 +142,11 @@
             Shared.showToast('Invalid code! Check your code or Admin panel', 'error');
             return;
         }
+        const audioQueue = pickRandomAudioTasks(adminData.audioTasks, 3);
+        if (audioQueue.length < 3) {
+            Shared.showToast('Admin has not added Audio Tasks yet!', 'error');
+            return;
+        }
 
         const successCard = document.getElementById('unlock-success-card');
         if (successCard) successCard.classList.add('hidden');
@@ -231,8 +156,7 @@
             linkObj,
             currentStep: 1,
             totalSteps: TOTAL_STEPS,
-            selectedOptionIdx: null,
-            question: generateMathMcqQuestion(),
+            audioQueue,
             isCompleted: false
         };
 
@@ -265,8 +189,7 @@
             linkObj,
             currentStep: TOTAL_STEPS,
             totalSteps: TOTAL_STEPS,
-            selectedOptionIdx: null,
-            question: null,
+            audioQueue: [],
             isCompleted: false
         };
 
@@ -275,106 +198,106 @@
         Shared.showToast('Unlocked Ad-Free using 1 Coin!', 'success');
     }
 
-    function renderMcqOptions() {
-        if (!activeUnlockSession || !activeUnlockSession.question) return;
-        const grid = document.getElementById('mcq-options-grid');
-        if (!grid) return;
-
-        grid.innerHTML = '';
-        const letters = ['A', 'B', 'C', 'D'];
-        activeUnlockSession.question.options.forEach((opt, idx) => {
-            const isSelected = activeUnlockSession.selectedOptionIdx === idx;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.setAttribute('data-mcq-idx', String(idx));
-            btn.className = isSelected
-                ? 'mcq-option-btn is-selected glass-btn glass-btn-green bg-green-600 text-white rounded-lg py-2 px-2.5 text-xs font-extrabold flex items-center justify-between gap-1.5'
-                : 'mcq-option-btn glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 border border-green-300 rounded-lg py-2 px-2.5 text-xs font-extrabold flex items-center justify-between gap-1.5';
-            btn.innerHTML = `
-                <span class="px-1.5 py-0.5 rounded bg-black/10 text-[10px] font-black">${letters[idx]}</span>
-                <span class="truncate font-mono">${Shared.escapeHtml(opt.label)}</span>
-            `;
-            grid.appendChild(btn);
-        });
+    function getCurrentAudioTask() {
+        if (!activeUnlockSession || activeUnlockSession.currentStep < 2) return null;
+        return activeUnlockSession.audioQueue[activeUnlockSession.currentStep - 2] || null;
     }
 
     function renderUnlockStep() {
         if (!activeUnlockSession) return;
-        const { linkObj, currentStep, totalSteps, question } = activeUnlockSession;
+        const { linkObj, currentStep, totalSteps } = activeUnlockSession;
 
         const stepCard = document.getElementById('unlock-step-card');
+        const step1Panel = document.getElementById('unlock-step1-panel');
+        const audioPanel = document.getElementById('unlock-audio-panel');
         if (stepCard) stepCard.classList.remove('hidden');
 
         document.getElementById('unlock-code-badge').textContent = linkObj.code;
         document.getElementById('unlock-step-counter').textContent = `Step ${currentStep} / ${totalSteps}`;
-        document.getElementById('unlock-step-title').textContent = `Step ${currentStep} • Maths Verification`;
-        document.getElementById('unlock-step-pill').textContent = `${question.expr.length}-Char MCQ`;
         document.getElementById('unlock-step-progress').style.width = `${(currentStep / totalSteps) * 100}%`;
-        document.getElementById('math-question-expr').textContent = `${question.expr} = ?`;
 
-        renderMcqOptions();
-    }
-
-    function handleSelectMcqOption(idx) {
-        if (!activeUnlockSession || !activeUnlockSession.question) return;
-        const opt = activeUnlockSession.question.options[idx];
-        if (!opt) return;
-
-        activeUnlockSession.selectedOptionIdx = idx;
-        renderMcqOptions();
-
-        // All 4 MCQ options open a random uplcm.com ad link when clicked
-        Shared.openExternalUrl(opt.adUrl || Shared.getRandomAdLink());
-    }
-
-    function handleSubmitUnlockStep() {
-        if (!activeUnlockSession || activeUnlockSession.isCompleted || !activeUnlockSession.question || isSubmittingStep) {
-            return;
-        }
-        const idx = activeUnlockSession.selectedOptionIdx;
-
-        if (idx === null || idx === undefined) {
-            Shared.showToast('Please select an MCQ option first!', 'error');
+        if (currentStep === 1) {
+            document.getElementById('unlock-step-title').textContent = 'Step 1 • Watch Ad';
+            document.getElementById('unlock-step-pill').textContent = 'Ads Only';
+            if (step1Panel) step1Panel.classList.remove('hidden');
+            if (audioPanel) audioPanel.classList.add('hidden');
             return;
         }
 
-        const chosen = activeUnlockSession.question.options[idx];
-        const isCorrectAnswer = Boolean(chosen && chosen.isCorrect);
+        const audioIdx = currentStep - 2;
+        document.getElementById('unlock-step-title').textContent = `Step ${currentStep} • Audio Task ${audioIdx + 1}`;
+        document.getElementById('unlock-step-pill').textContent = 'Audio Verify';
+        if (step1Panel) step1Panel.classList.add('hidden');
+        if (audioPanel) audioPanel.classList.remove('hidden');
 
-        const submitBtn = document.getElementById('next-step-btn');
+        const badgeEl = document.getElementById('audio-step-badge');
+        const audioInputEl = document.getElementById('audio-code-input');
+        if (badgeEl) badgeEl.textContent = `Audio ${audioIdx + 1} of 3`;
+        if (audioInputEl) audioInputEl.value = '';
+    }
+
+    function handleStep1AdClick() {
+        if (!activeUnlockSession || activeUnlockSession.isCompleted || activeUnlockSession.currentStep !== 1 || isSubmittingStep) {
+            return;
+        }
+
+        const adBtn = document.getElementById('btn-step1-ad');
         isSubmittingStep = true;
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
-            submitBtn.textContent = 'Loading Ad...';
+        if (adBtn) {
+            adBtn.disabled = true;
+            adBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            adBtn.textContent = 'Loading Ad...';
         }
 
-        // Submit opens zero uplcm.com links and runs Monetag Rewarded Interstitial Ad (show_12450494)
+        // Step 1: only runs Monetag Rewarded Interstitial Ad (show_12450494), then advances to Audio Tasks
         Shared.triggerRewardedAd(() => {
             if (!activeUnlockSession || activeUnlockSession.isCompleted) return;
-            if (!isCorrectAnswer) {
-                Shared.showToast('Wrong answer! Select the nearest correct option.', 'error');
-                return;
-            }
-            if (activeUnlockSession.currentStep < activeUnlockSession.totalSteps) {
-                activeUnlockSession.currentStep += 1;
-                activeUnlockSession.selectedOptionIdx = null;
-                activeUnlockSession.question = generateMathMcqQuestion();
-                renderUnlockStep();
-                Shared.showToast(`Step ${activeUnlockSession.currentStep} unlocked!`, 'success');
-            } else {
-                recordCodeOpenMilestone(activeUnlockSession.linkObj.id);
-                completeUnlockFlow();
-                Shared.showToast('All 5 steps completed! Link unlocked!', 'success');
-            }
+            activeUnlockSession.currentStep = 2;
+            renderUnlockStep();
+            Shared.showToast('Ad watched! Complete Audio Task 1', 'success');
         }).finally(() => {
             isSubmittingStep = false;
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
-                submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane text-[10px]"></i> Submit';
+            if (adBtn) {
+                adBtn.disabled = false;
+                adBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                adBtn.innerHTML = '<i class="fa-solid fa-up-right-from-square text-[10px]"></i> Open Link';
             }
         });
+    }
+
+    function handleOpenAudioLink() {
+        const task = getCurrentAudioTask();
+        if (!task) return;
+        Shared.openExternalUrl(task.url);
+    }
+
+    function handleVerifyAudioStep() {
+        if (!activeUnlockSession || activeUnlockSession.isCompleted || activeUnlockSession.currentStep < 2) {
+            return;
+        }
+        const task = getCurrentAudioTask();
+        if (!task) return;
+
+        const inputEl = document.getElementById('audio-code-input');
+        const entered = inputEl ? inputEl.value.trim().toLowerCase() : '';
+        if (!entered) {
+            Shared.showToast('Please enter the Audio code first', 'error');
+            return;
+        }
+        if (entered !== (task.code || '').trim().toLowerCase()) {
+            Shared.showToast('Incorrect code! Open Audio Link to get code', 'error');
+            return;
+        }
+
+        if (activeUnlockSession.currentStep < activeUnlockSession.totalSteps) {
+            activeUnlockSession.currentStep += 1;
+            renderUnlockStep();
+            Shared.showToast(`Step ${activeUnlockSession.currentStep} ready!`, 'success');
+        } else {
+            recordCodeOpenMilestone(activeUnlockSession.linkObj.id);
+            completeUnlockFlow();
+            Shared.showToast('All 4 steps completed! Link unlocked!', 'success');
+        }
     }
 
     function completeUnlockFlow() {
@@ -543,22 +466,65 @@
         renderUserTasks();
     }
 
+    function applyPastedCode(rawText) {
+        const codeInput = document.getElementById('code-input');
+        const clean = typeof rawText === 'string' ? rawText.trim() : '';
+        if (!clean) {
+            Shared.showToast('Clipboard is empty! Copy a code first', 'error');
+            return false;
+        }
+        if (codeInput) codeInput.value = clean;
+        Shared.showToast(`Code pasted: ${clean}`, 'success');
+        return true;
+    }
+
+    async function pasteCodeFromClipboard() {
+        const tg = global.Telegram && global.Telegram.WebApp ? global.Telegram.WebApp : null;
+        if (tg && typeof tg.readTextFromClipboard === 'function' && tg.platform && tg.platform !== 'unknown') {
+            try {
+                tg.readTextFromClipboard(text => {
+                    applyPastedCode(text);
+                });
+                return;
+            } catch (err) {
+                // Fall back to browser Clipboard API
+            }
+        }
+
+        try {
+            if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.readText === 'function') {
+                const clipText = await global.navigator.clipboard.readText();
+                applyPastedCode(clipText);
+                return;
+            }
+        } catch (err) {
+            Shared.showToast('Allow clipboard access to paste code', 'error');
+            return;
+        }
+
+        Shared.showToast('Clipboard paste unavailable on this browser', 'error');
+    }
+
     function bindEvents() {
         const brandHomeBtn = document.getElementById('brand-home-btn');
         const openAdminBtn = document.getElementById('open-admin-btn');
         const codeInput = document.getElementById('code-input');
+        const pasteCodeBtn = document.getElementById('btn-paste-code');
         const watchAdsBtn = document.getElementById('btn-watch-ads');
         const coinUnlockBtn = document.getElementById('btn-coin-unlock');
         const openCoinTasksBtn = document.getElementById('btn-open-coin-tasks');
         const tasksBackBtn = document.getElementById('btn-tasks-back');
         const cancelUnlockBtn = document.getElementById('btn-cancel-unlock');
-        const mcqGrid = document.getElementById('mcq-options-grid');
-        const nextStepBtn = document.getElementById('next-step-btn');
+        const step1AdBtn = document.getElementById('btn-step1-ad');
+        const audioOpenBtn = document.getElementById('btn-audio-open-link');
+        const audioCodeInput = document.getElementById('audio-code-input');
+        const audioVerifyBtn = document.getElementById('btn-audio-verify');
         const openUnlockedBtn = document.getElementById('btn-open-unlocked');
         const tasksList = document.getElementById('user-tasks-list');
 
         if (brandHomeBtn) brandHomeBtn.addEventListener('click', () => switchView('home'));
         if (openAdminBtn) openAdminBtn.addEventListener('click', openAdminPortal);
+        if (pasteCodeBtn) pasteCodeBtn.addEventListener('click', pasteCodeFromClipboard);
         if (watchAdsBtn) watchAdsBtn.addEventListener('click', startNormalUnlock);
         if (coinUnlockBtn) coinUnlockBtn.addEventListener('click', startCoinUnlock);
 
@@ -568,6 +534,11 @@
                     event.preventDefault();
                     startNormalUnlock();
                 }
+            });
+            codeInput.addEventListener('paste', (event) => {
+                setTimeout(() => {
+                    if (codeInput.value) codeInput.value = codeInput.value.trim();
+                }, 0);
             });
         }
 
@@ -583,17 +554,17 @@
 
         if (tasksBackBtn) tasksBackBtn.addEventListener('click', () => switchView('home'));
         if (cancelUnlockBtn) cancelUnlockBtn.addEventListener('click', cancelUnlockSession);
-
-        if (mcqGrid) {
-            mcqGrid.addEventListener('click', (event) => {
-                const btn = event.target.closest('[data-mcq-idx]');
-                if (!btn) return;
-                const idx = Number(btn.getAttribute('data-mcq-idx'));
-                if (!Number.isNaN(idx)) handleSelectMcqOption(idx);
+        if (step1AdBtn) step1AdBtn.addEventListener('click', handleStep1AdClick);
+        if (audioOpenBtn) audioOpenBtn.addEventListener('click', handleOpenAudioLink);
+        if (audioVerifyBtn) audioVerifyBtn.addEventListener('click', handleVerifyAudioStep);
+        if (audioCodeInput) {
+            audioCodeInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    handleVerifyAudioStep();
+                }
             });
         }
-
-        if (nextStepBtn) nextStepBtn.addEventListener('click', handleSubmitUnlockStep);
         if (openUnlockedBtn) openUnlockedBtn.addEventListener('click', openUnlockedUrl);
 
         if (tasksList) {

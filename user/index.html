@@ -16,21 +16,17 @@
     <script src="https://libtl.com/sdk.js" data-zone="12450494" data-sdk="show_12450494" async></script>
     <!-- Firebase SDK (Compat for HTTPS, localhost, and file://) -->
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
     <!-- Shared & User Styles -->
-    <link rel="stylesheet" href="../shared/shared.css?v=20261209h">
-    <link rel="stylesheet" href="user.css?v=20261209h">
+    <link rel="stylesheet" href="../shared/shared.css?v=20261209k">
+    <link rel="stylesheet" href="user.css?v=20261209k">
 </head>
-<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center m-0 p-0">
+<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-white m-0 p-0">
 
-    <!-- Telegram Mini App 9:16 Portrait App Shell (Unified Orange Glass Edition) -->
+    <!-- Telegram Mini App 9:16 Portrait App Shell (White Page Background) -->
     <div id="user-shell" class="tma-9-16-frame glass-shell flex flex-col overflow-hidden relative rounded-none">
-
-        <!-- Soft Orange Ambient Background Orbs -->
-        <div class="pointer-events-none absolute -top-14 -left-14 w-52 h-52 bg-gradient-to-br from-orange-400/35 via-amber-300/25 to-white/40 blur-2xl animate-orb"></div>
-        <div class="pointer-events-none absolute top-1/2 -right-16 w-56 h-56 bg-gradient-to-tr from-amber-300/30 via-orange-200/20 to-white/40 blur-2xl animate-orb orb-delay-mid"></div>
-        <div class="pointer-events-none absolute -bottom-14 left-8 w-52 h-52 bg-gradient-to-tr from-orange-500/25 via-yellow-200/20 to-white/40 blur-2xl animate-orb orb-delay-late"></div>
 
         <!-- Static Top Header -->
         <header id="user-header" class="glass-bar border-b px-3 py-2 flex items-center justify-between shrink-0 z-20">
@@ -66,7 +62,7 @@
                     <span class="text-slate-300">|</span>
                     <span class="flex items-center gap-1 text-orange-600">
                         <i class="fa-solid fa-coins text-amber-500 text-[10px]"></i>
-                        <span id="header-coins-count">1</span>
+                        <span id="header-coins-count">0</span>
                     </span>
                 </div>
 
@@ -95,16 +91,23 @@
                                 <span class="text-[10px] font-semibold text-slate-500">Unlock Protected Link</span>
                             </div>
                         </div>
-                        <span id="home-steps-badge" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg shrink-0">5 Steps</span>
+                        <span id="home-steps-badge" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg shrink-0">4 Steps</span>
                     </div>
 
                     <div class="glass-subcard rounded-xl p-1.5 space-y-2">
-                        <input
-                            type="text"
-                            id="code-input"
-                            placeholder="ENTER CODE (E.G. TRSD-36)"
-                            class="glass-input w-full rounded-lg px-2.5 py-2 text-center text-xs font-extrabold tracking-wider text-slate-900 placeholder:text-slate-400 outline-none"
-                        />
+                        <div class="flex items-center gap-1.5">
+                            <input
+                                type="text"
+                                id="code-input"
+                                autocomplete="off"
+                                placeholder="ENTER OR PASTE CODE"
+                                class="glass-input flex-1 min-w-0 rounded-lg px-2.5 py-2 text-center text-xs font-extrabold tracking-wider text-slate-900 placeholder:text-slate-400 outline-none"
+                            />
+                            <button type="button" id="btn-paste-code" title="Paste Code" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-3 py-2 rounded-lg text-[11px] font-extrabold flex items-center gap-1 shrink-0">
+                                <i class="fa-solid fa-paste text-[10px]"></i>
+                                <span>Paste</span>
+                            </button>
+                        </div>
 
                         <!-- Watch Ads (Green) vs 1 Coin Without Ads (Golden) -->
                         <div class="grid grid-cols-2 gap-1.5">
@@ -113,7 +116,7 @@
                                     <i class="fa-solid fa-play text-[9px] text-emerald-100"></i>
                                     Watch Ads
                                 </span>
-                                <span class="text-[8px] text-emerald-100 font-medium">5 Steps + Ads</span>
+                                <span class="text-[8px] text-emerald-100 font-medium">4 Steps + Audio</span>
                             </button>
 
                             <button type="button" id="btn-coin-unlock" class="glass-btn glass-btn-gold bg-amber-500 bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-600 text-white border border-yellow-200/90 rounded-xl py-2 px-2 flex flex-col items-center justify-center leading-tight">
@@ -210,7 +213,7 @@
                 <div id="user-tasks-pagination" class="flex items-center justify-between"></div>
             </div>
 
-            <!-- VIEW 3: STEP 1-5 MATHS MCQ + REWARDED AD UNLOCK VIEW -->
+            <!-- VIEW 3: STEP 1 AD + STEP 2-4 RANDOM AUDIO TASK VERIFICATION UNLOCK VIEW -->
             <div id="view-unlock" class="hidden space-y-2.5 animate-view">
                 <div class="glass-card rounded-2xl p-2 flex items-center justify-between">
                     <button type="button" id="btn-cancel-unlock" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-2.5 py-1 rounded-xl text-[11px] font-extrabold flex items-center gap-1">
@@ -218,46 +221,66 @@
                         Cancel
                     </button>
                     <span id="unlock-code-badge" class="glass-pill-orange px-2.5 py-1 rounded-xl text-[11px] font-extrabold tracking-wider">CODE</span>
-                    <span id="unlock-step-counter" class="text-[11px] font-black text-slate-700 pr-1">Step 1 / 5</span>
+                    <span id="unlock-step-counter" class="text-[11px] font-black text-slate-700 pr-1">Step 1 / 4</span>
                 </div>
 
-                <!-- Step Progress & 14-Char Hard Maths MCQ Card -->
+                <!-- Step Progress + Active Step Card -->
                 <div id="unlock-step-card" class="glass-card rounded-2xl p-3 space-y-2.5">
                     <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-800">
-                        <span id="unlock-step-title">Step 1 • Maths Verification</span>
-                        <span id="unlock-step-pill" class="glass-pill-orange px-2 py-0.5 rounded-lg text-[10px]">14-Char MCQ</span>
+                        <span id="unlock-step-title">Step 1 • Watch Ad</span>
+                        <span id="unlock-step-pill" class="glass-pill-orange px-2 py-0.5 rounded-lg text-[10px]">Ads Only</span>
                     </div>
 
                     <div class="glass-subcard w-full h-2 rounded-full p-0.5 overflow-hidden">
-                        <div id="unlock-step-progress" class="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-300 w-1/5"></div>
+                        <div id="unlock-step-progress" class="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-300 w-1/4"></div>
                     </div>
 
-                    <!-- 14-Character Random Maths MCQ Question Box -->
-                    <div class="glass-subcard rounded-xl p-2.5 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="glass-pill-orange text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md">Solve Question</span>
-                            <span class="text-[9px] font-bold text-slate-500">Pick Nearest Option</span>
+                    <!-- Step 1 Only: Rewarded Interstitial Ad Button (show_12450494) -->
+                    <div id="unlock-step1-panel" class="space-y-2.5">
+                        <div class="glass-subcard rounded-xl p-3 text-center space-y-1.5">
+                            <div class="w-10 h-10 glass-icon rounded-xl flex items-center justify-center text-orange-600 mx-auto">
+                                <i class="fa-solid fa-play text-sm"></i>
+                            </div>
+                            <h3 class="text-xs font-black text-slate-900">Watch Rewarded Ad</h3>
+                            <p class="text-[10px] font-semibold text-slate-500">Tap Open Link below to watch the ad and continue to Audio Tasks.</p>
                         </div>
+                        <button type="button" id="btn-step1-ad" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white w-full py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
+                            Open Link
+                        </button>
+                    </div>
 
-                        <div id="math-question-expr" class="glass-input rounded-xl px-2.5 py-2.5 text-center text-sm font-black tracking-wider text-slate-900 font-mono">
-                            34+53/35*03-54 = ?
+                    <!-- Steps 2, 3, 4: Random Audio Task Open Link + Keyboard Code Verify -->
+                    <div id="unlock-audio-panel" class="hidden space-y-2.5">
+                        <div class="glass-subcard rounded-xl p-2.5 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="glass-pill-orange text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md flex items-center gap-1">
+                                    <i class="fa-solid fa-headphones text-[9px]"></i>
+                                    Audio Task
+                                </span>
+                                <span id="audio-step-badge" class="text-[9px] font-bold text-slate-500">Audio 1 of 3</span>
+                            </div>
+
+                            <button type="button" id="btn-audio-open-link" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white w-full py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-headphones text-[10px]"></i>
+                                Open Audio Link
+                            </button>
+
+                            <div class="flex gap-1.5">
+                                <input
+                                    type="text"
+                                    id="audio-code-input"
+                                    autocomplete="off"
+                                    placeholder="Enter Audio Code"
+                                    class="glass-input flex-1 min-w-0 rounded-lg px-2.5 py-2 text-xs font-extrabold text-slate-900 placeholder:text-slate-400 outline-none"
+                                />
+                                <button type="button" id="btn-audio-verify" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-3 py-2 rounded-lg text-[11px] font-extrabold flex items-center gap-1 shrink-0">
+                                    <i class="fa-solid fa-check text-[10px]"></i>
+                                    Verify
+                                </button>
+                            </div>
                         </div>
-
-                        <!-- 4 MCQ Options (All Options Open Random Ad Links on Click) -->
-                        <div id="mcq-options-grid" class="grid grid-cols-2 gap-1.5"></div>
                     </div>
-
-                    <!-- Step Notice -->
-                    <div class="glass-subcard rounded-xl px-2.5 py-2 flex items-start gap-1.5 border border-orange-200/75 text-[10px] font-bold text-slate-700 leading-snug">
-                        <i class="fa-solid fa-circle-info text-orange-600 text-[11px] mt-0.5 shrink-0"></i>
-                        <span>Notice: Tap an option to check and select your answer, then tap <strong class="text-green-700">Submit</strong> to watch the rewarded ad and advance if correct.</span>
-                    </div>
-
-                    <!-- Green Submit Button (Runs Rewarded Interstitial Ad via show_12450494) -->
-                    <button type="button" id="next-step-btn" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white w-full py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-paper-plane text-[10px]"></i>
-                        Submit
-                    </button>
                 </div>
 
                 <!-- Final Destination Card (Open Link Tab — Shows Admin Link & Open Button Only) -->
@@ -300,7 +323,7 @@
 
     </div>
 
-    <script src="../shared/shared.js?v=20261209h"></script>
-    <script src="user.js?v=20261209h"></script>
+    <script src="../shared/shared.js?v=20261209k"></script>
+    <script src="user.js?v=20261209k"></script>
 </body>
 </html>
