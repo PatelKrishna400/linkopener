@@ -3,6 +3,7 @@
 
     const STORAGE_KEY = 'linkopener_tma_state_v2';
     const USER_PROGRESS_KEY = 'linkopener_user_progress_v2';
+    const ANALYTICS_KEY = 'linkopener_analytics_daily_v1';
     const ADMIN_SESSION_KEY = 'linkopener_admin_session_v1';
     const ITEMS_PER_PAGE = 10;
     const ADMIN_AUTH_SALT = 'e3bd076aea626bb541c4fd523a3ee4df';
@@ -39,11 +40,22 @@
         giftSubtitle: 'Auto-converts at 500 Stars'
     };
 
+    const DEFAULT_MONETAG_CONFIG = {
+        zoneId: '12450494',
+        sdkFn: 'show_12450494',
+        scriptCode: '<script src="https://libtl.com/sdk.js" data-zone="12450494" data-sdk="show_12450494" async></script>',
+        active: true
+    };
+
     const DEFAULT_ADMIN_DATA = {
         starBanner: { ...DEFAULT_STAR_BANNER },
+        monetag: { ...DEFAULT_MONETAG_CONFIG },
         links: [],
         tasks: [],
-        audioTasks: []
+        audioTasks: [],
+        videoTasks: [],
+        ads: [],
+        images: []
     };
 
     const DEFAULT_USER_PROGRESS = {
@@ -450,6 +462,27 @@
         };
     }
 
+    function normalizeMonetagConfig(raw) {
+        if (!raw || typeof raw !== 'object') {
+            return { ...DEFAULT_MONETAG_CONFIG };
+        }
+        const zoneId = typeof raw.zoneId === 'string' && raw.zoneId.trim()
+            ? raw.zoneId.trim()
+            : DEFAULT_MONETAG_CONFIG.zoneId;
+        const sdkFn = typeof raw.sdkFn === 'string' && raw.sdkFn.trim()
+            ? raw.sdkFn.trim()
+            : `show_${zoneId}`;
+        const scriptCode = typeof raw.scriptCode === 'string' && raw.scriptCode.trim()
+            ? raw.scriptCode.trim()
+            : `<script src="https://libtl.com/sdk.js" data-zone="${zoneId}" data-sdk="${sdkFn}" async></script>`;
+        return {
+            zoneId,
+            sdkFn,
+            scriptCode,
+            active: raw.active !== false
+        };
+    }
+
     function normalizeLink(raw, fallbackKey) {
         if (!raw || typeof raw !== 'object') return null;
         const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
@@ -459,10 +492,15 @@
         const openCount = typeof raw.openCount === 'number' && !Number.isNaN(raw.openCount) && raw.openCount >= 0
             ? raw.openCount
             : 0;
+        const allowedTypes = ['audio', 'image', 'ads', 'video'];
+        const stepType = typeof raw.stepType === 'string' && allowedTypes.includes(raw.stepType.trim().toLowerCase())
+            ? raw.stepType.trim().toLowerCase()
+            : 'audio';
         return {
             id,
             code,
             url,
+            stepType,
             openCount,
             createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
             updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
@@ -501,6 +539,45 @@
         };
     }
 
+    function normalizeAd(raw, fallbackKey) {
+        if (!raw || typeof raw !== 'object') return null;
+        const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
+        const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+        const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+        const code = typeof raw.code === 'string' ? raw.code.trim() : '';
+        const placement = typeof raw.placement === 'string' && raw.placement.trim() ? raw.placement.trim() : 'direct';
+        if (!id || !url) return null;
+        return {
+            id,
+            title: title || 'Ad Link',
+            url,
+            code,
+            placement,
+            active: raw.active !== false,
+            createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
+            updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
+        };
+    }
+
+    function normalizeImage(raw, fallbackKey) {
+        if (!raw || typeof raw !== 'object') return null;
+        const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
+        const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+        const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+        const code = typeof raw.code === 'string' ? raw.code.trim() : '';
+        const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : 'banner';
+        if (!id || !url) return null;
+        return {
+            id,
+            title: title || 'Image Asset',
+            url,
+            code,
+            category,
+            createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
+            updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
+        };
+    }
+
     function mapObjectOrArray(collection, normalizer) {
         if (!collection) return [];
         const entries = Array.isArray(collection)
@@ -523,9 +600,13 @@
         }
         return {
             starBanner: normalizeStarBanner(raw.starBanner),
+            monetag: normalizeMonetagConfig(raw.monetag),
             links: mapObjectOrArray(raw.links, normalizeLink),
             tasks: mapObjectOrArray(raw.tasks, normalizeTask),
-            audioTasks: mapObjectOrArray(raw.audioTasks, normalizeAudioTask)
+            audioTasks: mapObjectOrArray(raw.audioTasks, normalizeAudioTask),
+            videoTasks: mapObjectOrArray(raw.videoTasks, normalizeAudioTask),
+            ads: mapObjectOrArray(raw.ads, normalizeAd),
+            images: mapObjectOrArray(raw.images, normalizeImage)
         };
     }
 
@@ -621,9 +702,13 @@
         const cached = loadAdminDataLocal();
         const stateSnapshot = {
             starBanner: cached.starBanner,
+            monetag: cached.monetag || { ...DEFAULT_MONETAG_CONFIG },
             links: cached.links,
             tasks: cached.tasks,
-            audioTasks: cached.audioTasks
+            audioTasks: cached.audioTasks,
+            videoTasks: cached.videoTasks || [],
+            ads: cached.ads || [],
+            images: cached.images || []
         };
         let initialEmitted = false;
 
@@ -636,7 +721,11 @@
         const linksRef = db.ref('linkopener/links');
         const tasksRef = db.ref('linkopener/tasks');
         const audioTasksRef = db.ref('linkopener/audioTasks');
+        const videoTasksRef = db.ref('linkopener/videoTasks');
         const bannerRef = db.ref('linkopener/starBanner');
+        const monetagRef = db.ref('linkopener/monetag');
+        const adsRef = db.ref('linkopener/ads');
+        const imagesRef = db.ref('linkopener/images');
 
         const onLinks = snap => {
             stateSnapshot.links = mapObjectOrArray(snap.val() || {}, normalizeLink);
@@ -650,8 +739,25 @@
             stateSnapshot.audioTasks = mapObjectOrArray(snap.val() || {}, normalizeAudioTask);
             emit();
         };
+        const onVideoTasks = snap => {
+            stateSnapshot.videoTasks = mapObjectOrArray(snap.val() || {}, normalizeAudioTask);
+            emit();
+        };
         const onBanner = snap => {
             stateSnapshot.starBanner = normalizeStarBanner(snap.val() || DEFAULT_STAR_BANNER);
+            emit();
+        };
+        const onMonetag = snap => {
+            stateSnapshot.monetag = normalizeMonetagConfig(snap.val() || DEFAULT_MONETAG_CONFIG);
+            ensureMonetagSdkLoaded(stateSnapshot.monetag);
+            emit();
+        };
+        const onAds = snap => {
+            stateSnapshot.ads = mapObjectOrArray(snap.val() || {}, normalizeAd);
+            emit();
+        };
+        const onImages = snap => {
+            stateSnapshot.images = mapObjectOrArray(snap.val() || {}, normalizeImage);
             emit();
         };
 
@@ -669,7 +775,11 @@
             linksRef.on('value', onLinks, errorHandler);
             tasksRef.on('value', onTasks, errorHandler);
             audioTasksRef.on('value', onAudioTasks, errorHandler);
+            videoTasksRef.on('value', onVideoTasks, errorHandler);
             bannerRef.on('value', onBanner, errorHandler);
+            monetagRef.on('value', onMonetag, errorHandler);
+            adsRef.on('value', onAds, errorHandler);
+            imagesRef.on('value', onImages, errorHandler);
         });
 
         return function unsubscribe() {
@@ -677,7 +787,11 @@
             linksRef.off('value', onLinks);
             tasksRef.off('value', onTasks);
             audioTasksRef.off('value', onAudioTasks);
+            videoTasksRef.off('value', onVideoTasks);
             bannerRef.off('value', onBanner);
+            monetagRef.off('value', onMonetag);
+            adsRef.off('value', onAds);
+            imagesRef.off('value', onImages);
         };
     }
 
@@ -688,6 +802,7 @@
             id: linkObj.id,
             code: linkObj.code,
             url: linkObj.url,
+            stepType: linkObj.stepType || 'audio',
             openCount: typeof linkObj.openCount === 'number' ? linkObj.openCount : 0,
             createdAt: linkObj.createdAt || Date.now(),
             updatedAt: Date.now()
@@ -698,6 +813,7 @@
                 await db.ref(`linkopener/links/${payload.id}`).update({
                     code: payload.code,
                     url: payload.url,
+                    stepType: payload.stepType,
                     updatedAt: payload.updatedAt
                 });
             } else {
@@ -733,6 +849,7 @@
                 console.warn('Firebase openCount update failed:', err && err.message ? err.message : err);
             }
         }
+        trackAnalyticsEvent('linkOpens', 1);
     }
 
     async function saveTaskNodeToFirebase(nodeName, taskObj) {
@@ -779,6 +896,59 @@
         return deleteTaskNodeFromFirebase('audioTasks', audioTaskId);
     }
 
+    function saveVideoTaskToFirebase(videoTaskObj) {
+        return saveTaskNodeToFirebase('videoTasks', videoTaskObj);
+    }
+
+    function deleteVideoTaskFromFirebase(videoTaskId) {
+        return deleteTaskNodeFromFirebase('videoTasks', videoTaskId);
+    }
+
+    async function saveAdToFirebase(adObj) {
+        await ensureFirebaseAuth();
+        const db = initFirebase();
+        const payload = {
+            id: adObj.id,
+            title: (adObj.title || 'Ad Link').trim(),
+            url: adObj.url,
+            code: (adObj.code || '').trim(),
+            placement: adObj.placement || 'direct',
+            active: adObj.active !== false,
+            createdAt: adObj.createdAt || Date.now(),
+            updatedAt: Date.now()
+        };
+        if (db) {
+            await db.ref(`linkopener/ads/${payload.id}`).set(payload);
+        }
+        return payload;
+    }
+
+    function deleteAdFromFirebase(adId) {
+        return deleteTaskNodeFromFirebase('ads', adId);
+    }
+
+    async function saveImageToFirebase(imgObj) {
+        await ensureFirebaseAuth();
+        const db = initFirebase();
+        const payload = {
+            id: imgObj.id,
+            title: (imgObj.title || 'Image Asset').trim(),
+            url: imgObj.url,
+            code: (imgObj.code || '').trim(),
+            category: imgObj.category || 'banner',
+            createdAt: imgObj.createdAt || Date.now(),
+            updatedAt: Date.now()
+        };
+        if (db) {
+            await db.ref(`linkopener/images/${payload.id}`).set(payload);
+        }
+        return payload;
+    }
+
+    function deleteImageFromFirebase(imgId) {
+        return deleteTaskNodeFromFirebase('images', imgId);
+    }
+
     async function saveStarBannerToFirebase(bannerObj) {
         await ensureFirebaseAuth();
         const normalized = normalizeStarBanner(bannerObj);
@@ -789,18 +959,66 @@
         return normalized;
     }
 
+    async function saveMonetagToFirebase(monetagObj) {
+        await ensureFirebaseAuth();
+        const normalized = normalizeMonetagConfig(monetagObj);
+        const db = initFirebase();
+        if (db) {
+            await db.ref('linkopener/monetag').set(normalized);
+        }
+        return normalized;
+    }
+
+    function ensureMonetagSdkLoaded(monetagObj) {
+        try {
+            const doc = global.document;
+            if (!doc || !doc.head) return;
+            const cfg = normalizeMonetagConfig(monetagObj || loadAdminDataLocal().monetag);
+            if (!cfg.active) return;
+            if (typeof global[cfg.sdkFn] === 'function') return;
+
+            const scriptId = `monetag-sdk-${cfg.zoneId}`;
+            if (doc.getElementById(scriptId)) return;
+
+            const s = doc.createElement('script');
+            s.id = scriptId;
+            s.src = 'https://libtl.com/sdk.js';
+            s.setAttribute('data-zone', cfg.zoneId);
+            s.setAttribute('data-sdk', cfg.sdkFn);
+            s.async = true;
+            doc.head.appendChild(s);
+        } catch (err) {
+            console.warn('Monetag SDK load skipped:', err);
+        }
+    }
+
     function getRandomAdLink() {
         const idx = Math.floor(Math.random() * AD_LINKS_POOL.length);
         return AD_LINKS_POOL[idx];
     }
 
     function triggerRewardedAd(onReward) {
+        const local = loadAdminDataLocal();
+        const monetagCfg = normalizeMonetagConfig(local.monetag);
+        if (!monetagCfg.active) {
+            trackAnalyticsEvent('adsWatched', 1);
+            if (typeof onReward === 'function') onReward();
+            return Promise.resolve(true);
+        }
+
+        ensureMonetagSdkLoaded(monetagCfg);
+        const sdkFnName = monetagCfg.sdkFn || 'show_12450494';
+        const sdkFn = typeof global[sdkFnName] === 'function'
+            ? global[sdkFnName]
+            : (typeof global.show_12450494 === 'function' ? global.show_12450494 : null);
+
         try {
-            if (typeof global.show_12450494 === 'function') {
-                return Promise.resolve(global.show_12450494()).then(() => {
+            if (typeof sdkFn === 'function') {
+                return Promise.resolve(sdkFn()).then(() => {
                     if (typeof global.alert === 'function') {
                         global.alert('You have seen an ad!');
                     }
+                    trackAnalyticsEvent('adsWatched', 1);
                     if (typeof onReward === 'function') onReward();
                     return true;
                 }).catch(err => {
@@ -815,8 +1033,184 @@
             return Promise.resolve(false);
         }
 
+        trackAnalyticsEvent('adsWatched', 1);
         if (typeof onReward === 'function') onReward();
         return Promise.resolve(true);
+    }
+
+    const ANALYTICS_METRICS = [
+        'linkOpens',
+        'adsWatched',
+        'audioCompleted',
+        'videoCompleted',
+        'imageCompleted',
+        'starCompleted'
+    ];
+
+    function getDateKey(offsetDays = 0) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        if (offsetDays) d.setDate(d.getDate() + offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function emptyAnalyticsBucket() {
+        return {
+            linkOpens: 0,
+            adsWatched: 0,
+            audioCompleted: 0,
+            videoCompleted: 0,
+            imageCompleted: 0,
+            starCompleted: 0
+        };
+    }
+
+    function normalizeAnalyticsDay(raw) {
+        const out = emptyAnalyticsBucket();
+        if (!raw || typeof raw !== 'object') return out;
+        ANALYTICS_METRICS.forEach(key => {
+            const val = Number(raw[key]);
+            out[key] = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+        });
+        return out;
+    }
+
+    function loadAnalyticsLocal() {
+        try {
+            const raw = global.localStorage.getItem(ANALYTICS_KEY);
+            if (!raw) return {};
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return {};
+            const cleaned = {};
+            Object.entries(parsed).forEach(([dateKey, dayVal]) => {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+                    cleaned[dateKey] = normalizeAnalyticsDay(dayVal);
+                }
+            });
+            return cleaned;
+        } catch (err) {
+            return {};
+        }
+    }
+
+    function saveAnalyticsLocal(dailyMap) {
+        try {
+            global.localStorage.setItem(ANALYTICS_KEY, JSON.stringify(dailyMap || {}));
+        } catch (err) {
+            // ignore
+        }
+    }
+
+    async function trackAnalyticsEvent(metricName, amount = 1) {
+        if (!ANALYTICS_METRICS.includes(metricName)) return;
+        const inc = Math.max(1, Math.floor(Number(amount) || 1));
+        const todayKey = getDateKey(0);
+
+        const local = loadAnalyticsLocal();
+        const dayBucket = normalizeAnalyticsDay(local[todayKey]);
+        dayBucket[metricName] = (dayBucket[metricName] || 0) + inc;
+        local[todayKey] = dayBucket;
+        saveAnalyticsLocal(local);
+
+        try {
+            await ensureFirebaseAuth();
+            const db = initFirebase();
+            if (db) {
+                await db.ref(`linkopener/analytics/daily/${todayKey}/${metricName}`).transaction(curr => (curr || 0) + inc);
+            }
+        } catch (err) {
+            console.warn('Analytics sync skipped:', err && err.message ? err.message : err);
+        }
+    }
+
+    function summarizeAnalytics(dailyMap) {
+        const safeMap = dailyMap && typeof dailyMap === 'object' ? dailyMap : {};
+        const todayKey = getDateKey(0);
+        const last7Set = new Set();
+        const last30Set = new Set();
+        for (let i = 0; i < 30; i++) {
+            const k = getDateKey(-i);
+            last30Set.add(k);
+            if (i < 7) last7Set.add(k);
+        }
+
+        const today = normalizeAnalyticsDay(safeMap[todayKey]);
+        const last7Days = emptyAnalyticsBucket();
+        const monthly = emptyAnalyticsBucket();
+        const total = emptyAnalyticsBucket();
+
+        Object.entries(safeMap).forEach(([dateKey, rawDay]) => {
+            const day = normalizeAnalyticsDay(rawDay);
+            ANALYTICS_METRICS.forEach(m => {
+                total[m] += day[m];
+                if (last30Set.has(dateKey)) monthly[m] += day[m];
+                if (last7Set.has(dateKey)) last7Days[m] += day[m];
+            });
+        });
+
+        const dailySeries = [];
+        for (let i = 6; i >= 0; i--) {
+            const dateKey = getDateKey(-i);
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            d.setDate(d.getDate() - i);
+            const label = i === 0
+                ? 'Today'
+                : d.toLocaleDateString(undefined, { weekday: 'short' });
+            dailySeries.push({
+                date: dateKey,
+                label,
+                ...normalizeAnalyticsDay(safeMap[dateKey])
+            });
+        }
+
+        return { today, last7Days, monthly, total, dailySeries };
+    }
+
+    function subscribeAnalyticsData(onData, onError) {
+        const db = initFirebase();
+        if (!db) {
+            if (typeof onData === 'function') onData(summarizeAnalytics(loadAnalyticsLocal()), 'local');
+            return function () {};
+        }
+
+        const ref = db.ref('linkopener/analytics/daily');
+        let initialEmitted = false;
+
+        const onVal = snap => {
+            initialEmitted = true;
+            const raw = snap.val() || {};
+            const normalizedMap = {};
+            Object.entries(raw).forEach(([dateKey, dayVal]) => {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+                    normalizedMap[dateKey] = normalizeAnalyticsDay(dayVal);
+                }
+            });
+            saveAnalyticsLocal(normalizedMap);
+            if (typeof onData === 'function') onData(summarizeAnalytics(normalizedMap), 'firebase');
+        };
+
+        const onErr = err => {
+            console.warn('Firebase analytics read error:', err && err.message ? err.message : err);
+            if (!initialEmitted && typeof onData === 'function') {
+                onData(summarizeAnalytics(loadAnalyticsLocal()), 'local');
+            }
+            if (typeof onError === 'function') onError(err);
+        };
+
+        let unsubscribed = false;
+        ensureFirebaseAuth().finally(() => {
+            if (unsubscribed) return;
+            ref.on('value', onVal, onErr);
+        });
+
+        return function unsubscribe() {
+            unsubscribed = true;
+            ref.off('value', onVal);
+        };
     }
 
     function escapeHtml(str) {
@@ -911,6 +1305,7 @@
         ITEMS_PER_PAGE,
         AD_LINKS_POOL,
         DEFAULT_STAR_BANNER,
+        DEFAULT_MONETAG_CONFIG,
         initFirebase,
         initTelegramWebApp,
         isTelegramMiniApp,
@@ -919,6 +1314,7 @@
         isAdminSessionActive,
         setAdminSessionActive,
         normalizeStarBanner,
+        normalizeMonetagConfig,
         normalizeAdminData,
         loadAdminDataLocal,
         saveAdminDataLocal,
@@ -929,11 +1325,23 @@
         saveLinkToFirebase,
         deleteLinkFromFirebase,
         incrementLinkOpenCount,
+        trackAnalyticsEvent,
+        loadAnalyticsLocal,
+        summarizeAnalytics,
+        subscribeAnalyticsData,
         saveTaskToFirebase,
         deleteTaskFromFirebase,
         saveAudioTaskToFirebase,
         deleteAudioTaskFromFirebase,
+        saveVideoTaskToFirebase,
+        deleteVideoTaskFromFirebase,
+        saveAdToFirebase,
+        deleteAdFromFirebase,
+        saveImageToFirebase,
+        deleteImageFromFirebase,
         saveStarBannerToFirebase,
+        saveMonetagToFirebase,
+        ensureMonetagSdkLoaded,
         getRandomAdLink,
         triggerRewardedAd,
         escapeHtml,

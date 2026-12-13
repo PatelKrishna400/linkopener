@@ -1,0 +1,62 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "linkopener": {
+      ".read": true,
+      ".write": true,
+      "links": {
+        ".indexOn": ["code", "createdAt"],
+        "$linkId": {
+          ".validate": "newData.hasChildren(['id', 'code', 'url']) || !newData.exists()"
+        }
+      },
+      "tasks": {
+        ".indexOn": ["createdAt"],
+        "$taskId": {
+          ".validate": "newData.hasChildren(['id', 'title', 'url', 'code']) || !newData.exists()"
+        }
+      },
+      "audioTasks": {
+        ".indexOn": ["createdAt"],
+        "$audioId": {
+          ".validate": "newData.hasChildren(['id', 'url', 'code']) || !newData.exists()"
+        }
+      },
+      "videoTasks": {
+        ".indexOn": ["createdAt"],
+        "$videoId": {
+          ".validate": "newData.hasChildren(['id', 'url', 'code']) || !newData.exists()"
+        }
+      },
+      "ads": {
+        ".indexOn": ["createdAt", "placement"],
+        "$adId": {
+          ".validate": "newData.hasChildren(['id', 'title', 'url']) || !newData.exists()"
+        }
+      },
+      "images": {
+        ".indexOn": ["createdAt", "category"],
+        "$imageId": {
+          ".validate": "newData.hasChildren(['id', 'title', 'url']) || !newData.exists()"
+        }
+      },
+      "starBanner": {
+        ".validate": "newData.hasChildren(['title', 'subtitle']) || !newData.exists()"
+      },
+      "monetag": {
+        ".validate": "newData.hasChildren(['zoneId', 'sdkFn']) || !newData.exists()"
+      },
+      "users": {
+        "$tgId": {
+          ".read": true,
+          ".write": true
+        }
+      },
+      "analytics": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}
