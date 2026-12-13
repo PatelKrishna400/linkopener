@@ -19,6 +19,18 @@
         measurementId: 'G-1CXYZBBDXC'
     };
 
+    const AD_LINKS_POOL = [
+        'https://uplcm.com/4/12169313',
+        'https://uplcm.com/4/12169338',
+        'https://uplcm.com/4/12169321',
+        'https://uplcm.com/4/12169324',
+        'https://uplcm.com/4/12169336',
+        'https://uplcm.com/4/11834220',
+        'https://uplcm.com/4/12169323',
+        'https://uplcm.com/4/11616083',
+        'https://uplcm.com/4/12169326'
+    ];
+
     const DEFAULT_STAR_BANNER = {
         badge: '+50 Stars / Task',
         title: 'Star Earning Tasks',
@@ -777,6 +789,11 @@
         return normalized;
     }
 
+    function getRandomAdLink() {
+        const idx = Math.floor(Math.random() * AD_LINKS_POOL.length);
+        return AD_LINKS_POOL[idx];
+    }
+
     function triggerRewardedAd(onReward) {
         try {
             if (typeof global.show_12450494 === 'function') {
@@ -892,6 +909,7 @@
         STORAGE_KEY,
         USER_PROGRESS_KEY,
         ITEMS_PER_PAGE,
+        AD_LINKS_POOL,
         DEFAULT_STAR_BANNER,
         initFirebase,
         initTelegramWebApp,
@@ -916,6 +934,7 @@
         saveAudioTaskToFirebase,
         deleteAudioTaskFromFirebase,
         saveStarBannerToFirebase,
+        getRandomAdLink,
         triggerRewardedAd,
         escapeHtml,
         showToast,
