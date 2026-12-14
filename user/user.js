@@ -15,7 +15,15 @@
     let activeUnlockSession = null;
     let currentView = 'home';
     let isSubmittingStep = false;
+    let hasAdminDataSynced = false;
     const activeAdTaskIds = new Set();
+
+    function blurActiveInput() {
+        const activeEl = global.document && global.document.activeElement;
+        if (activeEl && typeof activeEl.blur === 'function' && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName)) {
+            activeEl.blur();
+        }
+    }
 
     function renderStarBannerUI() {
         const banner = adminData.starBanner || Shared.DEFAULT_STAR_BANNER;
@@ -134,9 +142,7 @@
         ads: {
             label: 'Ad',
             iconClass: 'fa-solid fa-rectangle-ad text-[11px]',
-            getPool: () => Array.isArray(adminData.ads)
-                ? adminData.ads.filter(item => item && item.active !== false && item.url && item.code)
-                : []
+            getPool: () => []
         }
     };
 
@@ -166,6 +172,7 @@
 
     function startNormalUnlock() {
         if (isSubmittingStep) return;
+        blurActiveInput();
 
         const input = document.getElementById('code-input');
         const rawCode = input ? input.value.trim() : '';
@@ -175,7 +182,11 @@
         }
         const linkObj = findLinkByCode(rawCode);
         if (!linkObj) {
-            Shared.showToast('Invalid code! Check your code or Admin panel', 'error');
+            if (adminData.links.length === 0 && !hasAdminDataSynced) {
+                Shared.showToast('Syncing links from database, please try again...', 'info');
+            } else {
+                Shared.showToast('Invalid code! Check your code or Admin panel', 'error');
+            }
             return;
         }
 
@@ -230,6 +241,9 @@
     }
 
     function startCoinUnlock() {
+        if (isSubmittingStep) return;
+        blurActiveInput();
+
         const input = document.getElementById('code-input');
         const rawCode = input ? input.value.trim() : '';
         if (!rawCode) {
@@ -238,7 +252,11 @@
         }
         const linkObj = findLinkByCode(rawCode);
         if (!linkObj) {
-            Shared.showToast('Invalid code! Check your code or Admin panel', 'error');
+            if (adminData.links.length === 0 && !hasAdminDataSynced) {
+                Shared.showToast('Syncing links from database, please try again...', 'info');
+            } else {
+                Shared.showToast('Invalid code! Check your code or Admin panel', 'error');
+            }
             return;
         }
         if (userProgress.coins < 1) {
@@ -252,11 +270,12 @@
         isSubmittingStep = false;
         activeUnlockSession = {
             linkObj,
+            stepType: resolveLinkStepType(linkObj),
             currentStep: TOTAL_STEPS,
             totalSteps: TOTAL_STEPS,
-            selectedOptionIdx: null,
-            question: null,
-            isCompleted: false
+            stepTasks: [],
+            openedSteps: {},
+            isCompleted: true
         };
 
         switchView('unlock');
@@ -331,13 +350,15 @@
                 openBtn.innerHTML = '<span class="text-[11px] font-extrabold text-white">Loading Ad...</span>';
             }
             Shared.triggerRewardedAd(() => {
+                if (!activeUnlockSession || activeUnlockSession.isCompleted) return;
                 if (activeUnlockSession.currentStep < 4) {
                     activeUnlockSession.currentStep += 1;
                     renderUnlockStep();
                     Shared.showToast(`Step ${activeUnlockSession.currentStep} unlocked!`, 'success');
                 } else {
-                    activeUnlockSession.currentStep = TOTAL_STEPS;
+                    recordCodeOpenMilestone(activeUnlockSession.linkObj.id);
                     completeUnlockFlow();
+                    Shared.showToast('All 5 steps completed! Link unlocked!', 'success');
                 }
             }).finally(() => {
                 isSubmittingStep = false;
@@ -356,7 +377,10 @@
             return;
         }
 
-        Shared.openExternalUrl(stepTask.url);
+        if (!Shared.openExternalUrl(stepTask.url)) {
+            Shared.showToast(`Invalid ${stepMeta.label.toLowerCase()} link URL`, 'error');
+            return;
+        }
         activeUnlockSession.openedSteps[activeUnlockSession.currentStep] = true;
 
         const verifyBox = document.getElementById('audio-verify-box');
@@ -370,6 +394,7 @@
         if (!activeUnlockSession || activeUnlockSession.isCompleted || isSubmittingStep) {
             return;
         }
+        blurActiveInput();
         const stepMeta = STEP_TYPE_META[activeUnlockSession.stepType] || STEP_TYPE_META.audio;
         const stepTask = getCurrentStepTask();
         if (!stepTask) {
@@ -445,6 +470,7 @@
     }
 
     function cancelUnlockSession() {
+        isSubmittingStep = false;
         activeUnlockSession = null;
         switchView('home');
     }
@@ -510,7 +536,7 @@
                             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
                             Open
                         </button>
-                        <input type="text" data-task-input="${safeId}" placeholder="Enter Code" class="glass-input flex-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                        <input type="text" data-task-input="${safeId}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Enter Code" class="glass-input flex-1 min-w-0 rounded-lg px-2 py-1.5 text-base font-extrabold text-slate-900 placeholder:text-xs placeholder:text-slate-400 outline-none" />
                         <button type="button" data-task-action="verify" data-task-id="${safeId}" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold">
                             Verify
                         </button>
@@ -534,12 +560,18 @@
         });
     }
 
-    function unlockTaskWithAd(taskId) {
+    function unlockTaskWithAd(taskId, btnEl) {
         if (activeAdTaskIds.has(taskId)) return;
         const task = adminData.tasks.find(t => t.id === taskId);
         if (!task) return;
 
         activeAdTaskIds.add(taskId);
+        const origHtml = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.classList.add('opacity-60', 'cursor-not-allowed');
+            btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i><span>Loading Ad...</span>';
+        }
         Shared.triggerRewardedAd(() => {
             if (!userProgress.adWatchedTaskIds.includes(taskId)) {
                 userProgress.adWatchedTaskIds.push(taskId);
@@ -549,19 +581,27 @@
             Shared.showToast('Ad watched! Now click Open & verify code', 'success');
         }).finally(() => {
             activeAdTaskIds.delete(taskId);
+            if (btnEl && btnEl.isConnected) {
+                btnEl.disabled = false;
+                btnEl.classList.remove('opacity-60', 'cursor-not-allowed');
+                btnEl.innerHTML = origHtml;
+            }
         });
     }
 
     function openTaskUrl(taskId) {
         const task = adminData.tasks.find(t => t.id === taskId);
         if (!task) return;
-        Shared.openExternalUrl(task.url);
+        if (!Shared.openExternalUrl(task.url)) {
+            Shared.showToast('Invalid task link URL', 'error');
+        }
     }
 
     function verifyTaskCode(taskId, inputEl) {
         const task = adminData.tasks.find(t => t.id === taskId);
         if (!task) return;
         if ((userProgress.completedTaskIds || []).includes(taskId)) return;
+        blurActiveInput();
 
         const entered = inputEl ? inputEl.value.trim().toLowerCase() : '';
         if (!entered) {
@@ -600,36 +640,54 @@
             Shared.showToast('Clipboard is empty! Copy a code first', 'error');
             return false;
         }
-        if (inputEl) inputEl.value = clean;
+        if (inputEl) {
+            inputEl.value = clean;
+            inputEl.focus();
+        }
         Shared.showToast(`Code pasted: ${clean}`, 'success');
         return true;
+    }
+
+    async function readBrowserClipboardIntoInput(inputId) {
+        try {
+            if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.readText === 'function') {
+                const clipText = await global.navigator.clipboard.readText();
+                applyPastedCodeToInput(inputId, clipText);
+                return true;
+            }
+        } catch (err) {
+            // Fall through to keyboard paste prompt
+        }
+
+        const inputEl = document.getElementById(inputId);
+        if (inputEl) inputEl.focus();
+        Shared.showToast('Tap & hold box to paste with keyboard', 'info');
+        return false;
     }
 
     async function readClipboardIntoInput(inputId) {
         const tg = global.Telegram && global.Telegram.WebApp ? global.Telegram.WebApp : null;
         if (tg && typeof tg.readTextFromClipboard === 'function' && tg.platform && tg.platform !== 'unknown') {
             try {
+                let handled = false;
                 tg.readTextFromClipboard(text => {
-                    applyPastedCodeToInput(inputId, text);
+                    handled = true;
+                    if (typeof text === 'string' && text.trim()) {
+                        applyPastedCodeToInput(inputId, text);
+                    } else {
+                        readBrowserClipboardIntoInput(inputId);
+                    }
                 });
+                setTimeout(() => {
+                    if (!handled) readBrowserClipboardIntoInput(inputId);
+                }, 400);
                 return;
             } catch (err) {
                 // Fall back to browser Clipboard API
             }
         }
 
-        try {
-            if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.readText === 'function') {
-                const clipText = await global.navigator.clipboard.readText();
-                applyPastedCodeToInput(inputId, clipText);
-                return;
-            }
-        } catch (err) {
-            Shared.showToast('Allow clipboard access to paste code', 'error');
-            return;
-        }
-
-        Shared.showToast('Clipboard paste unavailable on this browser', 'error');
+        await readBrowserClipboardIntoInput(inputId);
     }
 
     function bindEvents() {
@@ -648,19 +706,27 @@
         const openUnlockedBtn = document.getElementById('btn-open-unlocked');
         const tasksList = document.getElementById('user-tasks-list');
 
-        if (brandHomeBtn) brandHomeBtn.addEventListener('click', () => switchView('home'));
+        if (brandHomeBtn) {
+            brandHomeBtn.addEventListener('click', () => {
+                if (currentView === 'unlock') cancelUnlockSession();
+                else switchView('home');
+            });
+        }
         if (pasteCodeBtn) pasteCodeBtn.addEventListener('click', () => readClipboardIntoInput('code-input'));
         if (watchAdsBtn) watchAdsBtn.addEventListener('click', startNormalUnlock);
         if (coinUnlockBtn) coinUnlockBtn.addEventListener('click', startCoinUnlock);
 
         if (codeInput) {
-            codeInput.addEventListener('click', () => {
-                readClipboardIntoInput('code-input');
+            codeInput.addEventListener('paste', () => {
+                setTimeout(() => {
+                    codeInput.value = codeInput.value.trim();
+                }, 0);
             });
-            codeInput.addEventListener('paste', (event) => {
-                event.preventDefault();
-                const pasted = event.clipboardData ? event.clipboardData.getData('text') : '';
-                applyPastedCodeToInput('code-input', pasted);
+            codeInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    codeInput.blur();
+                }
             });
         }
 
@@ -681,6 +747,11 @@
         if (audioPasteBtn) audioPasteBtn.addEventListener('click', () => readClipboardIntoInput('audio-code-input'));
         if (audioVerifyBtn) audioVerifyBtn.addEventListener('click', handleVerifyAudioStep);
         if (audioCodeInput) {
+            audioCodeInput.addEventListener('paste', () => {
+                setTimeout(() => {
+                    audioCodeInput.value = audioCodeInput.value.trim();
+                }, 0);
+            });
             audioCodeInput.addEventListener('keydown', (event) => {
                 if (event.key === 'Enter') {
                     event.preventDefault();
@@ -701,7 +772,7 @@
                 if (!taskId) return;
 
                 if (action === 'watch-ad') {
-                    unlockTaskWithAd(taskId);
+                    unlockTaskWithAd(taskId, actionBtn);
                 } else if (action === 'open') {
                     openTaskUrl(taskId);
                 } else if (action === 'verify') {
@@ -748,6 +819,7 @@
         });
 
         Shared.subscribeAdminData((nextData) => {
+            hasAdminDataSynced = true;
             const tasksChanged = JSON.stringify(adminData.tasks) !== JSON.stringify(nextData.tasks);
             adminData = nextData;
             renderStarBannerUI();

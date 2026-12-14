@@ -74,6 +74,7 @@
     let fixedLayoutInitialized = false;
     let fixedViewportWidth = 0;
     let fixedViewportHeight = 0;
+    let lastInputFocusAt = 0;
 
     function applyFixedViewportVars(width, height) {
         const root = global.document && global.document.documentElement;
@@ -88,6 +89,10 @@
         return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || Boolean(el.isContentEditable);
     }
 
+    function isKeyboardResizeHold() {
+        return isTextInputFocused() || (Date.now() - lastInputFocusAt < 800);
+    }
+
     function isPhoneHorizontal() {
         const w = global.innerWidth || 0;
         const h = global.innerHeight || 0;
@@ -95,7 +100,7 @@
 
         // Avoid mistaking mobile soft keyboard height shrink in portrait for landscape rotation
         const widthChanged = Math.abs(w - fixedViewportWidth) > 2;
-        if (!widthChanged && isTextInputFocused() && h < fixedViewportHeight) {
+        if (!widthChanged && isKeyboardResizeHold() && h < fixedViewportHeight) {
             return false;
         }
 
@@ -164,13 +169,35 @@
             syncRotateOrientationOverlay();
         }
 
+        if (global.document) {
+            global.document.addEventListener('focusin', () => {
+                if (isTextInputFocused()) {
+                    lastInputFocusAt = Date.now();
+                }
+            });
+            global.document.addEventListener('focusout', () => {
+                lastInputFocusAt = Date.now();
+                setTimeout(() => {
+                    if (isTextInputFocused()) return;
+                    const nextWidth = global.innerWidth || 0;
+                    const nextHeight = global.innerHeight || 0;
+                    if (nextHeight >= fixedViewportHeight || Math.abs(nextWidth - fixedViewportWidth) > 2) {
+                        fixedViewportWidth = nextWidth;
+                        fixedViewportHeight = nextHeight;
+                        applyFixedViewportVars(fixedViewportWidth, fixedViewportHeight);
+                        syncRotateOrientationOverlay();
+                    }
+                }, 350);
+            });
+        }
+
         global.addEventListener('resize', () => {
             const nextWidth = global.innerWidth || 0;
             const nextHeight = global.innerHeight || 0;
             const widthChanged = Math.abs(nextWidth - fixedViewportWidth) > 2;
 
             // Keep 9:16 frame locked when mobile virtual keyboard shrinks viewport height
-            if (!widthChanged && isTextInputFocused() && nextHeight < fixedViewportHeight) {
+            if (!widthChanged && isKeyboardResizeHold() && nextHeight < fixedViewportHeight) {
                 return;
             }
 
@@ -317,7 +344,7 @@
                     tg.onEvent('viewportChanged', () => {
                         const stableH = tg.viewportStableHeight || global.innerHeight || 0;
                         const w = global.innerWidth || 0;
-                        if (isTextInputFocused() && stableH < fixedViewportHeight) return;
+                        if (Math.abs(w - fixedViewportWidth) <= 2 && isKeyboardResizeHold() && stableH < fixedViewportHeight) return;
                         fixedViewportWidth = w;
                         fixedViewportHeight = stableH;
                         applyFixedViewportVars(w, stableH);
@@ -562,14 +589,14 @@
     function normalizeImage(raw, fallbackKey) {
         if (!raw || typeof raw !== 'object') return null;
         const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
-        const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+        const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : 'Image Task';
         const url = typeof raw.url === 'string' ? raw.url.trim() : '';
         const code = typeof raw.code === 'string' ? raw.code.trim() : '';
         const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : 'banner';
         if (!id || !url) return null;
         return {
             id,
-            title: title || 'Image Asset',
+            title,
             url,
             code,
             category,
@@ -664,8 +691,10 @@
         const db = initFirebase();
         const tgId = getTelegramUserId();
         if (db && tgId) {
-            db.ref(`linkopener/users/${tgId}`).set(normalized).catch(err => {
-                console.warn('Firebase user sync skipped:', err && err.message ? err.message : err);
+            ensureFirebaseAuth().finally(() => {
+                db.ref(`linkopener/users/${tgId}`).set(normalized).catch(err => {
+                    console.warn('Firebase user sync skipped:', err && err.message ? err.message : err);
+                });
             });
         }
         return normalized;
@@ -676,19 +705,21 @@
         const tgId = getTelegramUserId();
         if (!db || !tgId) return;
 
-        db.ref(`linkopener/users/${tgId}`).once('value').then(snapshot => {
-            const val = snapshot.val();
-            if (val && typeof val === 'object') {
-                const normalized = normalizeUserProgress(val);
-                try {
-                    global.localStorage.setItem(USER_PROGRESS_KEY, JSON.stringify(normalized));
-                } catch (err) {
-                    // ignore
+        ensureFirebaseAuth().finally(() => {
+            db.ref(`linkopener/users/${tgId}`).once('value').then(snapshot => {
+                const val = snapshot.val();
+                if (val && typeof val === 'object') {
+                    const normalized = normalizeUserProgress(val);
+                    try {
+                        global.localStorage.setItem(USER_PROGRESS_KEY, JSON.stringify(normalized));
+                    } catch (err) {
+                        // ignore
+                    }
+                    if (typeof onUpdate === 'function') onUpdate(normalized);
                 }
-                if (typeof onUpdate === 'function') onUpdate(normalized);
-            }
-        }).catch(err => {
-            console.warn('Firebase user read skipped:', err && err.message ? err.message : err);
+            }).catch(err => {
+                console.warn('Firebase user read skipped:', err && err.message ? err.message : err);
+            });
         });
     }
 
@@ -932,10 +963,10 @@
         const db = initFirebase();
         const payload = {
             id: imgObj.id,
-            title: (imgObj.title || 'Image Asset').trim(),
+            title: (imgObj.title || 'Image Task').trim(),
             url: imgObj.url,
             code: (imgObj.code || '').trim(),
-            category: imgObj.category || 'banner',
+            category: (imgObj.category || 'banner').trim(),
             createdAt: imgObj.createdAt || Date.now(),
             updatedAt: Date.now()
         };
@@ -972,70 +1003,98 @@
     function ensureMonetagSdkLoaded(monetagObj) {
         try {
             const doc = global.document;
-            if (!doc || !doc.head) return;
+            if (!doc || !doc.head) return null;
             const cfg = normalizeMonetagConfig(monetagObj || loadAdminDataLocal().monetag);
-            if (!cfg.active) return;
-            if (typeof global[cfg.sdkFn] === 'function') return;
+            if (!cfg.active) return null;
+            if (typeof global[cfg.sdkFn] === 'function') return Promise.resolve(true);
 
             const scriptId = `monetag-sdk-${cfg.zoneId}`;
-            if (doc.getElementById(scriptId)) return;
+            let s = doc.getElementById(scriptId) || doc.querySelector(`script[data-zone="${cfg.zoneId}"]`);
+            if (s) {
+                if (s.dataset.loaded === '1' || typeof global[cfg.sdkFn] === 'function') return Promise.resolve(true);
+                return new Promise(resolve => {
+                    const timer = setTimeout(() => resolve(typeof global[cfg.sdkFn] === 'function'), 2500);
+                    s.addEventListener('load', () => { s.dataset.loaded = '1'; clearTimeout(timer); resolve(true); }, { once: true });
+                    s.addEventListener('error', () => { clearTimeout(timer); resolve(false); }, { once: true });
+                });
+            }
 
-            const s = doc.createElement('script');
+            s = doc.createElement('script');
             s.id = scriptId;
             s.src = 'https://libtl.com/sdk.js';
             s.setAttribute('data-zone', cfg.zoneId);
             s.setAttribute('data-sdk', cfg.sdkFn);
             s.async = true;
+            const loadPromise = new Promise(resolve => {
+                const timer = setTimeout(() => resolve(false), 2500);
+                s.addEventListener('load', () => {
+                    s.dataset.loaded = '1';
+                    clearTimeout(timer);
+                    resolve(true);
+                }, { once: true });
+                s.addEventListener('error', () => {
+                    clearTimeout(timer);
+                    resolve(false);
+                }, { once: true });
+            });
             doc.head.appendChild(s);
+            return loadPromise;
         } catch (err) {
             console.warn('Monetag SDK load skipped:', err);
+            return null;
         }
     }
 
     function getRandomAdLink() {
+        const local = loadAdminDataLocal();
+        const dynamicAds = Array.isArray(local.ads)
+            ? local.ads.filter(ad => ad && ad.active !== false && isHttpUrl(ad.url))
+            : [];
+        if (dynamicAds.length > 0) {
+            const idx = Math.floor(Math.random() * dynamicAds.length);
+            return dynamicAds[idx].url;
+        }
         const idx = Math.floor(Math.random() * AD_LINKS_POOL.length);
         return AD_LINKS_POOL[idx];
     }
 
-    function triggerRewardedAd(onReward) {
+    async function triggerRewardedAd(onReward) {
         const local = loadAdminDataLocal();
         const monetagCfg = normalizeMonetagConfig(local.monetag);
         if (!monetagCfg.active) {
             trackAnalyticsEvent('adsWatched', 1);
             if (typeof onReward === 'function') onReward();
-            return Promise.resolve(true);
+            return true;
         }
 
-        ensureMonetagSdkLoaded(monetagCfg);
         const sdkFnName = monetagCfg.sdkFn || 'show_12450494';
+        if (typeof global[sdkFnName] !== 'function') {
+            await ensureMonetagSdkLoaded(monetagCfg);
+        }
+
         const sdkFn = typeof global[sdkFnName] === 'function'
             ? global[sdkFnName]
             : (typeof global.show_12450494 === 'function' ? global.show_12450494 : null);
 
         try {
             if (typeof sdkFn === 'function') {
-                return Promise.resolve(sdkFn()).then(() => {
-                    if (typeof global.alert === 'function') {
-                        global.alert('You have seen an ad!');
-                    }
-                    trackAnalyticsEvent('adsWatched', 1);
-                    if (typeof onReward === 'function') onReward();
-                    return true;
-                }).catch(err => {
-                    console.warn('Rewarded ad skipped/failed:', err);
-                    showToast('Ad did not complete. Please try again.', 'error');
-                    return false;
-                });
+                await Promise.resolve(sdkFn());
+                if (typeof global.alert === 'function') {
+                    global.alert('You have seen an ad!');
+                }
+                trackAnalyticsEvent('adsWatched', 1);
+                if (typeof onReward === 'function') onReward();
+                return true;
             }
         } catch (err) {
             console.warn('Rewarded ad error:', err);
-            showToast('Ad could not load. Please try again.', 'error');
-            return Promise.resolve(false);
+            showToast('Ad did not complete. Please try again.', 'error');
+            return false;
         }
 
         trackAnalyticsEvent('adsWatched', 1);
         if (typeof onReward === 'function') onReward();
-        return Promise.resolve(true);
+        return true;
     }
 
     const ANALYTICS_METRICS = [
@@ -1288,7 +1347,23 @@
 
     function openExternalUrl(url) {
         if (!isHttpUrl(url)) return false;
-        global.open(url.trim(), '_blank', 'noopener,noreferrer');
+        const cleanUrl = url.trim();
+        const tg = global.Telegram && global.Telegram.WebApp;
+        if (tg && isTelegramMiniApp()) {
+            try {
+                if (/^https?:\/\/(t\.me|telegram\.me)\//i.test(cleanUrl) && typeof tg.openTelegramLink === 'function') {
+                    tg.openTelegramLink(cleanUrl);
+                    return true;
+                }
+                if (typeof tg.openLink === 'function') {
+                    tg.openLink(cleanUrl);
+                    return true;
+                }
+            } catch (err) {
+                // Fall back to window.open
+            }
+        }
+        global.open(cleanUrl, '_blank', 'noopener,noreferrer');
         return true;
     }
 

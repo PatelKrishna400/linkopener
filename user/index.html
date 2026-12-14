@@ -13,17 +13,17 @@
     <!-- Telegram Mini App SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- Monetag Rewarded Interstitial SDK -->
-    <script src="https://libtl.com/sdk.js" data-zone="12450494" data-sdk="show_12450494" async></script>
+    <script id="monetag-sdk-12450494" src="https://libtl.com/sdk.js" data-zone="12450494" data-sdk="show_12450494" async></script>
     <!-- Firebase SDK (Compat for HTTPS, localhost, and file://) -->
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics-compat.js"></script>
     <!-- Shared & User Styles -->
-    <link rel="stylesheet" href="../shared/shared.css?v=20261210">
-    <link rel="stylesheet" href="user.css?v=20261210">
+    <link rel="stylesheet" href="../shared/shared.css?v=20261214">
+    <link rel="stylesheet" href="user.css?v=20261214">
 </head>
-<body class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-white m-0 p-0">
+<body class="standalone-body w-full overflow-hidden flex items-start justify-center bg-white m-0 p-0">
 
     <!-- Telegram Mini App 9:16 Portrait App Shell (White Page Background) -->
     <div id="user-shell" class="tma-9-16-frame glass-shell flex flex-col overflow-hidden relative rounded-none">
@@ -94,11 +94,13 @@
                             <input
                                 type="text"
                                 id="code-input"
-                                readonly
-                                inputmode="none"
                                 autocomplete="off"
-                                placeholder="PASTE ACCESS CODE"
-                                class="glass-input flex-1 min-w-0 rounded-lg px-2.5 py-2 text-center text-xs font-extrabold tracking-wider text-slate-900 placeholder:text-slate-400 outline-none cursor-pointer"
+                                autocorrect="off"
+                                autocapitalize="off"
+                                spellcheck="false"
+                                enterkeyhint="done"
+                                placeholder="ENTER OR PASTE CODE"
+                                class="glass-input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-center text-base font-extrabold tracking-wider text-slate-900 placeholder:text-xs placeholder:text-slate-400 outline-none"
                             />
                             <button type="button" id="btn-paste-code" title="Paste Code" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-3 py-2 rounded-lg text-[11px] font-extrabold flex items-center gap-1 shrink-0">
                                 <i class="fa-solid fa-paste text-[10px]"></i>
@@ -251,8 +253,12 @@
                                     type="text"
                                     id="audio-code-input"
                                     autocomplete="off"
+                                    autocorrect="off"
+                                    autocapitalize="off"
+                                    spellcheck="false"
+                                    enterkeyhint="done"
                                     placeholder="PASTE AUDIO CODE"
-                                    class="glass-input flex-1 min-w-0 rounded-lg px-2.5 py-2 text-center text-xs font-extrabold tracking-wider text-slate-900 placeholder:text-slate-400 outline-none"
+                                    class="glass-input flex-1 min-w-0 rounded-lg px-2.5 py-1.5 text-center text-base font-extrabold tracking-wider text-slate-900 placeholder:text-xs placeholder:text-slate-400 outline-none"
                                 />
                                 <button type="button" id="btn-audio-paste" title="Paste Code" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white px-3 py-2 rounded-lg text-[11px] font-extrabold flex items-center gap-1 shrink-0">
                                     <i class="fa-solid fa-paste text-[10px]"></i>
@@ -305,16 +311,16 @@
         </main>
 
         <!-- Custom Glass Toast Notification -->
-        <div id="toast-banner" class="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300">
-            <div class="glass-card px-3 py-1.5 rounded-xl shadow-xl flex items-center gap-1.5 text-[11px] font-extrabold text-slate-900 border border-white">
-                <i id="toast-icon" class="fa-solid fa-circle-info text-orange-600"></i>
-                <span id="toast-message">Notification</span>
+        <div id="toast-banner" class="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 -translate-y-2 z-50 w-max max-w-[92%] opacity-0 transition-all duration-300">
+            <div class="glass-card px-3 py-1.5 rounded-xl shadow-xl flex items-center gap-1.5 text-[11px] font-extrabold text-slate-900 border border-white text-center">
+                <i id="toast-icon" class="fa-solid fa-circle-info text-orange-600 shrink-0"></i>
+                <span id="toast-message" class="break-words">Notification</span>
             </div>
         </div>
 
     </div>
 
-    <script src="../shared/shared.js?v=20261210"></script>
-    <script src="user.js?v=20261210"></script>
+    <script src="../shared/shared.js?v=20261214"></script>
+    <script src="user.js?v=20261214"></script>
 </body>
 </html>
